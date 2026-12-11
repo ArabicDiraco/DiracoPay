@@ -303,3 +303,58 @@ public class BankNotification : BaseEntity
     public string? Link { get; set; }
     public DateTime? ReadAtUtc { get; set; }
 }
+
+/// <summary>
+/// A payment link (or QR code) a customer, usually a business, shares to get paid: by card or with crypto. Payments
+/// land on <see cref="AccountId"/>, a money account, minus the acceptance fee. In the sandbox no card network or crypto
+/// network is connected: paying a link is simulated.
+/// </summary>
+public class BankPaymentLink : BaseEntity
+{
+    public Guid CustomerId { get; set; }
+    public Guid AccountId { get; set; }
+    /// <summary>Public code in the link and QR code, for example <c>K2M9Q7XB4H</c>. Unique, hard to guess.</summary>
+    public string Code { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    /// <summary>Fixed amount, or null when the payer types the amount (tips, donations, open invoices).</summary>
+    public long? AmountMinor { get; set; }
+    public string Currency { get; set; } = "AED";
+    /// <summary>A reusable link (a QR code at the till) takes many payments; a one-off link is done after one.</summary>
+    public bool Reusable { get; set; }
+    public bool AcceptCard { get; set; } = true;
+    public bool AcceptCrypto { get; set; } = true;
+    /// <summary>active, paid (one-off link that was paid) or cancelled.</summary>
+    public string Status { get; set; } = "active";
+    public int PaymentCount { get; set; }
+    public long PaidMinor { get; set; }
+    public DateTime? ExpiresAtUtc { get; set; }
+    public Guid CreatedById { get; set; }
+}
+
+/// <summary>One payment made on a payment link: a sale, as the business sees it.</summary>
+public class BankLinkPayment : BaseEntity
+{
+    public Guid LinkId { get; set; }
+    public Guid CustomerId { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid TransactionId { get; set; }
+    /// <summary>Shown to payer and business, for example <c>LP-7K2M9Q4D</c>.</summary>
+    public string Reference { get; set; } = string.Empty;
+    /// <summary>What the payer paid, in the link's currency.</summary>
+    public long AmountMinor { get; set; }
+    /// <summary>The acceptance fee kept by Diraco; the business receives amount minus fee.</summary>
+    public long FeeMinor { get; set; }
+    public string Currency { get; set; } = "AED";
+    /// <summary>card or crypto.</summary>
+    public string Method { get; set; } = "card";
+    /// <summary>Crypto: the asset, the amount in that asset and the network the payer paid on.</summary>
+    public string? CryptoAsset { get; set; }
+    public string? CryptoAmount { get; set; }
+    public string? CryptoNetwork { get; set; }
+    public string? ProviderReference { get; set; }
+    public string PayerName { get; set; } = string.Empty;
+    public string? PayerEmail { get; set; }
+    /// <summary>The Pay site's key for this payment, so a double click never pays twice. Unique.</summary>
+    public string IdempotencyKey { get; set; } = string.Empty;
+}

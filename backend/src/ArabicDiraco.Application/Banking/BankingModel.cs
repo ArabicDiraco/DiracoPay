@@ -74,7 +74,8 @@ public static class BankAccountStatuses
 public static class BankTransactionKinds
 {
     public const string Funding = "funding", Transfer = "transfer", Fx = "fx", ExternalOut = "external_out",
-        ExternalReturn = "external_return", Card = "card", Reversal = "reversal", CryptoOut = "crypto_out", CryptoIn = "crypto_in";
+        ExternalReturn = "external_return", Card = "card", Reversal = "reversal", CryptoOut = "crypto_out", CryptoIn = "crypto_in",
+        LinkPayment = "link_payment";
 }
 
 public static class BankTransferTypes
@@ -193,6 +194,10 @@ public sealed class BankingOptions
     };
     /// <summary>Most a single sandbox funding may add, in major units.</summary>
     public decimal SandboxFundingLimit { get; set; } = 1_000_000m;
+    /// <summary>Acceptance fee on payment links paid by card, in basis points of the amount (150 = 1.5%).</summary>
+    public int LinkCardFeeBasisPoints { get; set; } = 150;
+    /// <summary>Acceptance fee on payment links paid with crypto, in basis points of the amount.</summary>
+    public int LinkCryptoFeeBasisPoints { get; set; } = 100;
 }
 
 // ---------------------------------------------------------------- Money

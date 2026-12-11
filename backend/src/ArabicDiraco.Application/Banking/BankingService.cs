@@ -14,7 +14,7 @@ namespace ArabicDiraco.Application.Banking;
 /// transfers with the business's own approvals, cards and notifications. Access comes from membership: a signed-in user
 /// sees only the customers they are a member of, with what their member role allows. Every change is audited.
 /// </summary>
-public sealed class BankingService
+public sealed partial class BankingService
 {
     private const int MaxAccountsPerCustomer = 12;
     private const int StatementLimit = 1000;

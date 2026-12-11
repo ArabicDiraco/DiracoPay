@@ -93,6 +93,10 @@ public static class CmsMigrator
         new("20261211_15_diraco_pay_identities",
             "Diraco Pay sign-in: links a central DIRACO account (auth.diraco.com) to the plain platform user Diraco Pay acts as in banking",
             db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "DiracoPayIdentities" })),
+
+        new("20261211_16_banking_payment_links",
+            "Getting paid: payment links and QR codes a customer shares, and the payments made on them (sandbox)",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "BankPaymentLinks", "BankLinkPayments" })),
     };
 
     public static readonly IReadOnlyList<string> BankingCryptoStatements = new[]

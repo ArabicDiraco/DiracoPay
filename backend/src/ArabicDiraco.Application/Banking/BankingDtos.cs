@@ -230,3 +230,57 @@ public sealed record BankOpsSummaryDto(int Customers, int ActiveCustomers, int P
     int TransfersInReview, int TransfersProcessing, List<BankTotalDto> CustomerFunds, BankSandboxNoticeDto Sandbox);
 
 public sealed record BankReversalDto(Guid OriginalId, string OriginalReference, Guid ReversalId, string ReversalReference);
+
+/// <summary>A payment link or QR code to get paid. Amount empty: the payer types the amount.</summary>
+public sealed class BankPaymentLinkInput
+{
+    public Guid? AccountId { get; set; }
+    public string? Title { get; set; }
+    public string? Description { get; set; }
+    public string? Amount { get; set; }
+    public bool Reusable { get; set; }
+    public bool AcceptCard { get; set; } = true;
+    public bool AcceptCrypto { get; set; } = true;
+    /// <summary>Days until the link stops working (1 to 365); empty: it doesn't expire.</summary>
+    public int? ExpiresInDays { get; set; }
+}
+
+public sealed record BankPaymentLinkDto(Guid Id, string Code, string Title, string? Description, string? Amount, string Currency,
+    Guid AccountId, string AccountNumber, bool Reusable, bool AcceptCard, bool AcceptCrypto, string Status, int PaymentCount, string Paid,
+    DateTime? ExpiresAtUtc, DateTime CreatedAtUtc);
+
+public sealed record BankLinkPaymentDto(Guid Id, string Reference, Guid LinkId, string LinkTitle, string Amount, string Fee, string Net,
+    string Currency, string Method, string? CryptoAsset, string? CryptoAmount, string? CryptoNetwork, string? ProviderReference,
+    string PayerName, string? PayerEmail, DateTime CreatedAtUtc);
+
+public sealed record BankSalesTotalDto(string Currency, string Today, string Week, string Month, int CountMonth, string NetMonth);
+
+public sealed record BankSalesDayDto(DateOnly Date, string Currency, string Amount, int Count);
+
+/// <summary>Sales on the customer's payment links: totals per currency, the last 14 days and the newest payments.</summary>
+public sealed record BankSalesDto(IReadOnlyList<BankSalesTotalDto> Totals, IReadOnlyList<BankSalesDayDto> Days,
+    IReadOnlyList<BankLinkPaymentDto> Recent, int ActiveLinks);
+
+public sealed record BankCryptoPriceDto(string Asset, IReadOnlyList<string> Networks, string? Amount);
+
+/// <summary>What a payer sees of a payment link: never the account number or any other customer data.</summary>
+public sealed record BankPublicLinkDto(string Code, string Title, string? Description, string BusinessName, string? Amount, string Currency,
+    bool Reusable, bool AcceptCard, bool AcceptCrypto, string Status, IReadOnlyList<BankCryptoPriceDto> Crypto, bool Sandbox);
+
+public sealed class BankLinkPayInput
+{
+    /// <summary>card or crypto.</summary>
+    public string? Method { get; set; }
+    public string? PayerName { get; set; }
+    public string? PayerEmail { get; set; }
+    /// <summary>Only for a link without a fixed amount.</summary>
+    public string? Amount { get; set; }
+    /// <summary>Crypto: USDC, BTC or ETH, and the network.</summary>
+    public string? Asset { get; set; }
+    public string? Network { get; set; }
+    public string? IdempotencyKey { get; set; }
+}
+
+public sealed record BankLinkReceiptDto(string Reference, string LinkCode, string Title, string BusinessName, string Amount, string Currency,
+    string Method, string? CryptoAsset, string? CryptoAmount, string? CryptoNetwork, string? ProviderReference, string PayerName,
+    DateTime CreatedAtUtc, bool Sandbox);

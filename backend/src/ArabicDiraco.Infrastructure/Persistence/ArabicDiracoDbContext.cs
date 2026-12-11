@@ -149,6 +149,8 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<BankTransfer> BankTransfers => Set<BankTransfer>();
     public DbSet<BankTransferEvent> BankTransferEvents => Set<BankTransferEvent>();
     public DbSet<BankCard> BankCards => Set<BankCard>();
+    public DbSet<BankPaymentLink> BankPaymentLinks => Set<BankPaymentLink>();
+    public DbSet<BankLinkPayment> BankLinkPayments => Set<BankLinkPayment>();
     public DbSet<BankComplianceCase> BankComplianceCases => Set<BankComplianceCase>();
     public DbSet<BankNotification> BankNotifications => Set<BankNotification>();
 
@@ -1455,6 +1457,40 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(e => e.ToStatus).HasMaxLength(20).IsRequired();
             b.Property(e => e.Reason).HasMaxLength(500);
             b.Property(e => e.ActorType).HasMaxLength(16).IsRequired();
+        });
+
+        modelBuilder.Entity<BankPaymentLink>(b =>
+        {
+            b.HasIndex(l => l.Code).IsUnique();
+            b.HasIndex(l => new { l.CustomerId, l.CreatedAtUtc });
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(l => l.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankAccount>().WithMany().HasForeignKey(l => l.AccountId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(l => l.Code).HasMaxLength(16).IsRequired();
+            b.Property(l => l.Title).HasMaxLength(80).IsRequired();
+            b.Property(l => l.Description).HasMaxLength(300);
+            b.Property(l => l.Currency).HasMaxLength(10).IsRequired();
+            b.Property(l => l.Status).HasMaxLength(16).IsRequired();
+        });
+
+        modelBuilder.Entity<BankLinkPayment>(b =>
+        {
+            b.HasIndex(p => p.Reference).IsUnique();
+            b.HasIndex(p => p.IdempotencyKey).IsUnique();
+            b.HasIndex(p => new { p.CustomerId, p.CreatedAtUtc });
+            b.HasIndex(p => p.LinkId);
+            b.HasOne<BankPaymentLink>().WithMany().HasForeignKey(p => p.LinkId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(p => p.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankTransaction>().WithMany().HasForeignKey(p => p.TransactionId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(p => p.Reference).HasMaxLength(20).IsRequired();
+            b.Property(p => p.Currency).HasMaxLength(10).IsRequired();
+            b.Property(p => p.Method).HasMaxLength(10).IsRequired();
+            b.Property(p => p.CryptoAsset).HasMaxLength(10);
+            b.Property(p => p.CryptoAmount).HasMaxLength(40);
+            b.Property(p => p.CryptoNetwork).HasMaxLength(16);
+            b.Property(p => p.ProviderReference).HasMaxLength(100);
+            b.Property(p => p.PayerName).HasMaxLength(140).IsRequired();
+            b.Property(p => p.PayerEmail).HasMaxLength(254);
+            b.Property(p => p.IdempotencyKey).HasMaxLength(100).IsRequired();
         });
 
         modelBuilder.Entity<BankCard>(b =>

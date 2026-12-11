@@ -164,6 +164,26 @@ public sealed class BankingController : ControllerBase
         return await _banking.SimulateCardPaymentAsync(customer, id, input, ct);
     }
 
+    // Getting paid: payment links and QR codes, and the sales made on them.
+    [HttpGet("customers/{customer}/payment-links")]
+    public async Task<ActionResult<List<BankPaymentLinkDto>>> PaymentLinks(string customer, CancellationToken ct) =>
+        await _banking.PaymentLinksAsync(customer, ct);
+
+    [HttpPost("customers/{customer}/payment-links")]
+    public async Task<ActionResult<BankPaymentLinkDto>> CreatePaymentLink(string customer, [FromBody] BankPaymentLinkInput input, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await _banking.CreatePaymentLinkAsync(customer, input, ct));
+
+    [HttpPost("customers/{customer}/payment-links/{id:guid}/cancel")]
+    public async Task<ActionResult<BankPaymentLinkDto>> CancelPaymentLink(string customer, Guid id, CancellationToken ct) =>
+        await _banking.CancelPaymentLinkAsync(customer, id, ct);
+
+    [HttpGet("customers/{customer}/sales")]
+    public async Task<ActionResult<BankSalesDto>> Sales(string customer, CancellationToken ct) => await _banking.SalesAsync(customer, ct);
+
+    [HttpGet("customers/{customer}/sales/payments")]
+    public async Task<ActionResult<BankPage<BankLinkPaymentDto>>> SalesPayments(string customer, [FromQuery] Guid? linkId, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 25, CancellationToken ct = default) => await _banking.LinkPaymentsAsync(customer, linkId, page, pageSize, ct);
+
     [HttpGet("customers/{customer}/notifications")]
     public async Task<ActionResult<List<BankNotificationDto>>> Notifications(string customer, CancellationToken ct) => await _banking.NotificationsAsync(customer, ct);
 
