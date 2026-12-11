@@ -1,6 +1,6 @@
 <div class="notice" role="note">
   <div class="container">
-    <strong>Test mode.</strong> Diraco Pay is not connected to a payment provider yet. No card details are asked for and no money is taken.
+    <strong>Sandbox.</strong> Diraco Pay is not connected to a bank, card network, crypto network or payment provider yet. No real money or crypto moves.
   </div>
 </div>
 

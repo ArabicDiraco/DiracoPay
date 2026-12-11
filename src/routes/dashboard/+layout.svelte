@@ -1,8 +1,9 @@
 <script lang="ts">
   import { page } from '$app/stores';
+  import '$lib/bank.css';
 
   /**
-   * Shell for every dashboard page: a side menu and the page next to it, inside the same
+   * Shell for every dashboard page (the Diraco Pay banking app): a side menu and the page next to it, inside the same
    * container as the navbar, so the edges line up with the logo and the account button.
    * On tablets and phones the menu becomes a row of tabs above the page.
    */
@@ -12,8 +13,12 @@
 
   const main = [
     { href: '/dashboard', label: 'Overview', icon: 'M3 12l9-8 9 8M5 10v10h14V10' },
+    { href: '/dashboard/accounts', label: 'Accounts', icon: 'M3 7h18v12H3zM3 11h18M7 15h3' },
+    { href: '/dashboard/send', label: 'Send', icon: 'M5 12h14M13 6l6 6-6 6' },
+    { href: '/dashboard/receive', label: 'Receive', icon: 'M19 12H5M11 6l-6 6 6 6' },
+    { href: '/dashboard/card', label: 'Card', icon: 'M3 6h18v12H3zM3 10h18M7 15h4' },
     { href: '/dashboard/activity', label: 'Activity', icon: 'M3 12h4l3-8 4 16 3-8h4' },
-    { href: '/dashboard/receipts', label: 'Receipts', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' },
+    { href: '/dashboard/receipts', label: 'Invoices', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' },
     { href: '/dashboard/profile', label: 'Profile', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' }
   ];
   const more = [

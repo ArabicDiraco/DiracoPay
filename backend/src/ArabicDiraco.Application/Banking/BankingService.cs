@@ -942,7 +942,7 @@ public sealed class BankingService
                 new[]
                 {
                     new BankPostingLine(settlement, -amount!.Value),
-                    new BankPostingLine(account, amount.Value, $"Received on {network}")
+                    new BankPostingLine(account, amount.Value, $"Received on {BankCrypto.NetworkName(network)}")
                 }, m.Member.UserId, ct);
             _engine.StagePosted(tx);
             _engine.Notify(m.Customer.Id, null, "crypto.received", "Crypto received",

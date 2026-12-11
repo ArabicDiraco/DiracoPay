@@ -386,6 +386,12 @@ public static partial class BankCrypto
 {
     public const string Ethereum = "ethereum", Solana = "solana", Bitcoin = "bitcoin";
 
+    /// <summary>The network as people write it: "ethereum" → "Ethereum".</summary>
+    public static string NetworkName(string network) => network switch
+    {
+        Ethereum => "Ethereum", Solana => "Solana", Bitcoin => "Bitcoin", _ => network
+    };
+
     /// <summary>Asset → the networks it moves on, first one the default.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Networks = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {

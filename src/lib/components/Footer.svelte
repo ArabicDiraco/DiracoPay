@@ -11,8 +11,9 @@
   </div>
   <div class="container legal">
     <p>
-      <strong>Disclaimer.</strong> Diraco Pay is the payment page of DIRACO for paying DIRACO invoices. It is not a
-      bank and does not hold your money. A Diraco Pay receipt confirms a payment to DIRACO; it is not a tax invoice.
+      <strong>Disclaimer.</strong> Diraco Pay is DIRACO's app for paying DIRACO invoices and, in its sandbox, for
+      trying Diraco accounts, cards and crypto wallets. It is not a licensed bank and holds no real money or crypto:
+      balances, cards, crypto and payments in the app are simulated. A Diraco Pay receipt confirms a payment to DIRACO; it is not a tax invoice.
       Always check the invoice number, amount and currency before you confirm.
     </p>
     <p>

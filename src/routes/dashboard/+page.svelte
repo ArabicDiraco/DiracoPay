@@ -1,684 +1,261 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { page } from '$app/stores';
-  import { CURRENCIES, formatDate, formatMoney } from '$lib/payment';
-  import type { PageData } from './$types';
+  import { enhance } from '$app/forms';
+  import type { ActionData, PageData } from './$types';
+  import { activityLabel, amountText, ASSET_NAMES, dateTime, isCrypto, MONEY } from '$lib/bank';
+  import Coin from '$lib/components/bank/Coin.svelte';
+  import SandboxNote from '$lib/components/bank/SandboxNote.svelte';
+  import CardFace from '$lib/components/bank/CardFace.svelte';
+  import BankGate from '$lib/components/bank/BankGate.svelte';
 
   /**
-   * Dashboard after sign-in, laid out like a banking app: side menu, a dark overview with the
-   * year's total and a 12-month line chart, a Diraco Pay card, totals per currency, quick actions,
-   * with the other parts on their own pages (Activity, Receipts, Profile). All figures come from the payer's receipts.
+   * Overview of the Diraco Pay banking app: balances of the payer's accounts and crypto wallets, the card, quick actions
+   * (send, receive, exchange, card, pay an invoice) and the latest activity. Before there is an account: the form to open one.
    */
   export let data: PageData;
+  export let form: ActionData;
 
   $: user = $page.data.user;
   $: firstName = (user?.displayName ?? '').split(' ')[0] || 'there';
-  $: receipts = data.receipts;
+  $: overview = data.overview;
+  $: active = overview?.customer.status === 'active';
+  $: accounts = overview?.accounts ?? [];
+  $: money = accounts.filter((a) => !isCrypto(a.currency));
+  $: crypto = accounts.filter((a) => isCrypto(a.currency));
+  let chosenId: string | null = null;
+  $: card = data.cards.find((c) => c.status === 'active') ?? data.cards.find((c) => c.status !== 'cancelled');
+  $: main = accounts.find((a) => a.id === chosenId) ?? money[0] ?? accounts[0];
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
-  /** Currencies the payer has used; EUR when there is nothing yet. */
-  $: used = CURRENCIES.filter((c) => receipts.some((r) => r.currency === c));
-  let chosen: string | null = null;
-  $: currency = chosen && used.includes(chosen as never) ? chosen : (used[0] ?? 'EUR');
-
-  $: year = new Date().getUTCFullYear();
-  $: inCurrency = receipts.filter((r) => r.currency === currency);
-  $: paidThisYear = inCurrency
-    .filter((r) => new Date(r.createdAtUtc).getUTCFullYear() === year)
-    .reduce((sum, r) => sum + r.amount, 0);
-  $: latest = receipts[0];
-
-  /** Per currency: number of payments and total, for the tiles. */
-  $: perCurrency = CURRENCIES.map((c) => {
-    const list = receipts.filter((r) => r.currency === c);
-    return { currency: c, count: list.length, total: list.reduce((s, r) => s + r.amount, 0) };
-  });
-
-  /** The last twelve months, oldest first, with the total paid in the chosen currency. */
-  $: months = Array.from({ length: 12 }, (_, i) => {
-    const d = new Date();
-    d.setUTCDate(1);
-    d.setUTCMonth(d.getUTCMonth() - (11 - i));
-    const total = inCurrency
-      .filter((r) => {
-        const t = new Date(r.createdAtUtc);
-        return t.getUTCFullYear() === d.getUTCFullYear() && t.getUTCMonth() === d.getUTCMonth();
-      })
-      .reduce((sum, r) => sum + r.amount, 0);
-    return {
-      short: d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }),
-      long: d.toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
-      total
-    };
-  });
-
-  /* chart geometry (viewBox units) */
-  const W = 600;
-  const H = 170;
-  const TOP = 16;
-  $: peak = Math.max(1, ...months.map((m) => m.total));
-  $: pts = months.map((m, i) => ({ x: (i / 11) * W, y: TOP + (1 - m.total / peak) * (H - TOP) }));
-  $: line = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  $: area = `${line} L${W},${H} L0,${H} Z`;
-  let hover: number | null = null;
-
-  function onMove(e: PointerEvent) {
-    const box = (e.currentTarget as SVGElement).getBoundingClientRect();
-    hover = Math.max(0, Math.min(11, Math.round(((e.clientX - box.left) / box.width) * 11)));
-  }
-
-
-  /** The total counts up once on arrival (not when the visitor prefers less motion). */
-  let shown = 0;
-  let ready = false;
-  onMount(() => {
-    const target = paidThisYear;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !target) {
-      ready = true;
-      return;
-    }
-    const start = performance.now();
-    const step = (t: number) => {
-      const k = Math.min(1, (t - start) / 900);
-      shown = target * (1 - Math.pow(1 - k, 3));
-      if (k < 1) requestAnimationFrame(step);
-      else ready = true;
-    };
-    requestAnimationFrame(step);
-  });
-
-  $: cardNumber = (latest?.id ?? 'DP-0000000000').replace('DP-', '').slice(-4);
-
+  const countries = [
+    ['AE', 'United Arab Emirates'], ['SA', 'Saudi Arabia'], ['QA', 'Qatar'], ['KW', 'Kuwait'], ['BH', 'Bahrain'], ['OM', 'Oman'],
+    ['EG', 'Egypt'], ['JO', 'Jordan'], ['MA', 'Morocco'], ['NL', 'Netherlands'], ['GB', 'United Kingdom'], ['DE', 'Germany'],
+    ['FR', 'France'], ['BE', 'Belgium'], ['US', 'United States']
+  ];
+  let v: Record<string, string>;
+  $: v = (form as { values?: Record<string, string> } | null)?.values ?? { legalName: user?.displayName ?? '', countryCode: 'AE', currency: 'AED' };
+  $: fields = ((form as { fields?: Record<string, string> } | null)?.fields ?? {}) as Record<string, string>;
+  let busy = false;
 </script>
 
 <svelte:head>
-  <title>Dashboard — Diraco Pay</title>
+  <title>Overview — Diraco Pay</title>
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="overview-page">
-    <header class="hello rise">
-      <div>
-        <p class="date">{today}</p>
-        <h1>{greeting}, {firstName}</h1>
+<div class="bk-page">
+  <header class="bk-head rise">
+    <div>
+      <p class="date">{today}</p>
+      <h1>{greeting}, {firstName}</h1>
+    </div>
+    {#if active}
+      <div class="bk-actions">
+        <a href="/dashboard/receive" class="btn btn--secondary">Receive</a>
+        <a href="/dashboard/send" class="btn">Send</a>
       </div>
-      <div class="hello-actions">
-        <a href="/search" class="btn btn--secondary">Find a receipt</a>
-        <a href="/app" class="btn">Pay in the app</a>
-      </div>
-    </header>
+    {/if}
+  </header>
 
+  {#if active && overview && main}
     <div class="row-1">
       <section class="overview rise" style="--d: 60ms" aria-labelledby="ov-title">
         <div class="ov-top">
           <div>
-            <p id="ov-title" class="ov-label">Paid in {year}</p>
-            <p class="ov-amount">{formatMoney(ready ? paidThisYear : shown, currency)}</p>
+            <p id="ov-title" class="ov-label">{main.name} · {ASSET_NAMES[main.currency] ?? main.currency}</p>
+            <p class="ov-amount">{amountText(main.balance.available, main.currency)} <small>{main.currency}</small></p>
+            {#if main.balance.held !== '0' && !/^0(\.0+)?$/.test(main.balance.held)}
+              <p class="ov-held">{amountText(main.balance.held, main.currency)} {main.currency} reserved for pending payments</p>
+            {/if}
           </div>
-          {#if used.length > 1}
-            <div class="cur" role="group" aria-label="Currency">
-              {#each used as c}
-                <button type="button" class:on={c === currency} aria-pressed={c === currency} on:click={() => (chosen = c)}>{c}</button>
-              {/each}
-            </div>
-          {/if}
+          <span class="ov-number">{main.number}</span>
         </div>
 
-        <figure class="chart">
-          <figcaption class="sr-only">Paid per month in {currency}, last twelve months</figcaption>
-          <div class="plot">
-          <!-- svelte-ignore a11y-no-static-element-interactions -->
-          <svg viewBox="0 0 {W} {H + 4}" preserveAspectRatio="none" on:pointermove={onMove} on:pointerleave={() => (hover = null)} aria-hidden="true">
-            {#each [0.33, 0.66] as g}
-              <line x1="0" x2={W} y1={TOP + g * (H - TOP)} y2={TOP + g * (H - TOP)} class="grid" vector-effect="non-scaling-stroke" />
-            {/each}
-            <line x1="0" x2={W} y1={H} y2={H} class="base" vector-effect="non-scaling-stroke" />
-            <path d={area} class="area" />
-            <path d={line} class="line" vector-effect="non-scaling-stroke" />
-            {#if hover !== null}
-              <line x1={pts[hover].x} x2={pts[hover].x} y1="0" y2={H} class="cross" vector-effect="non-scaling-stroke" />
-            {/if}
-          </svg>
-          {#if hover !== null}
-            <span class="dot" style="left: {(pts[hover].x / W) * 100}%; top: {(pts[hover].y / (H + 4)) * 100}%"></span>
-            <div class="tip" style="left: {Math.min(85, Math.max(15, (pts[hover].x / W) * 100))}%">
-              <span>{months[hover].long}</span>
-              <b>{formatMoney(months[hover].total, currency)}</b>
-            </div>
-          {/if}
-          </div>
-          <div class="months" aria-hidden="true">
-            {#each months as m, i}<span class:on={hover === i}>{m.short}</span>{/each}
-          </div>
-        </figure>
+        <div class="ov-assets" role="group" aria-label="Show account">
+          {#each accounts as a}
+            <button type="button" class:on={a.id === main.id} aria-pressed={a.id === main.id} on:click={() => (chosenId = a.id)}>{a.currency}</button>
+          {/each}
+        </div>
 
-        <table class="sr-only">
-          <caption>Paid per month in {currency}</caption>
-          <tbody>{#each months as m}<tr><th scope="row">{m.long}</th><td>{formatMoney(m.total, currency)}</td></tr>{/each}</tbody>
-        </table>
+        <div class="ov-quick">
+          <a href="/dashboard/send"><span>↗</span>Send</a>
+          <a href="/dashboard/receive?account={main.id}"><span>↙</span>Receive</a>
+          <a href="/dashboard/send?tab=exchange"><span>⇄</span>Exchange</a>
+          <a href="/pay"><span>＋</span>Pay invoice</a>
+        </div>
         <span class="ring r1" aria-hidden="true"></span><span class="ring r2" aria-hidden="true"></span>
       </section>
 
       <div class="side-col">
-        <div class="bank-card rise" style="--d: 120ms" aria-label="Your Diraco Pay card" role="img">
-          <div class="bc-top">
-            <img src="/brand/arabic-diraco-logo.svg" alt="" class="bc-logo" />
-            <span class="bc-chip"></span>
-          </div>
-          <p class="bc-number">•••• •••• •••• {cardNumber}</p>
-          <div class="bc-bottom">
-            <span><em>Card holder</em><b>{user?.displayName ?? ''}</b></span>
-            <span class="bc-pay">Pay</span>
-          </div>
-          <span class="bc-ring" aria-hidden="true"></span>
-        </div>
-
-        <div class="tiles rise" style="--d: 180ms">
-          {#each perCurrency as c}
-            <button type="button" class="tile" class:on={c.currency === currency} disabled={!c.count} on:click={() => (chosen = c.currency)} aria-pressed={c.currency === currency}>
-              <span class="tile-cur">{c.currency}</span>
-              <b>{formatMoney(c.total, c.currency)}</b>
-              <em>{c.count} {c.count === 1 ? 'payment' : 'payments'}</em>
-            </button>
-          {/each}
-        </div>
+        <div class="rise" style="--d: 120ms"><CardFace {card} holder={overview.customer.legalName} href="/dashboard/card" /></div>
+        <SandboxNote />
       </div>
     </div>
 
-    <section class="quick rise" style="--d: 240ms" aria-label="Quick actions">
-      <a href="/app" class="q q--ink">
-        <span class="q-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg></span>
-        <b>Pay an invoice</b><em>In the Diraco Pay app</em>
-      </a>
-      <a href="/dashboard/activity" class="q">
-        <span class="q-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10" /></svg></span>
-        <b>Activity</b><em>Every payment, by day</em>
-      </a>
-      <a href="/dashboard/receipts" class="q">
-        <span class="q-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.8-3.8" /></svg></span>
-        <b>Receipts</b><em>Open and print</em>
-      </a>
-      <a href="/blog" class="q">
-        <span class="q-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h14v16H5zM8 8h8M8 12h8" /></svg></span>
-        <b>Learn the basics</b><em>Guides on the blog</em>
-      </a>
+    <section aria-labelledby="money-title" class="rise" style="--d: 180ms">
+      <div class="sec-head"><h2 id="money-title">Money</h2><a href="/dashboard/accounts">Open an account</a></div>
+      <div class="bk-tiles">
+        {#each money as a}
+          <a class="bk-tile" href="/dashboard/receive?account={a.id}">
+            <span class="bk-asset"><Coin currency={a.currency} />{ASSET_NAMES[a.currency]}</span>
+            <b>{amountText(a.balance.available, a.currency)}</b>
+            <em>{a.currency} · {a.number}</em>
+          </a>
+        {/each}
+      </div>
     </section>
 
+    <section aria-labelledby="crypto-title" class="rise" style="--d: 220ms">
+      <div class="sec-head"><h2 id="crypto-title">Crypto</h2><a href="/dashboard/accounts">Add a wallet</a></div>
+      {#if crypto.length}
+        <div class="bk-tiles">
+          {#each crypto as a}
+            <a class="bk-tile" href="/dashboard/receive?account={a.id}">
+              <span class="bk-asset"><Coin currency={a.currency} />{ASSET_NAMES[a.currency]}</span>
+              <b>{amountText(a.balance.available, a.currency)}</b>
+              <em>{a.currency} · {a.number}</em>
+            </a>
+          {/each}
+        </div>
+      {:else}
+        <div class="bk-panel bk-panel--band empty-crypto">
+          <p>Hold USD Coin, Bitcoin and Ether next to your money. Receive them on your own address and send them to any wallet.</p>
+          <a href="/dashboard/accounts" class="btn">Add a crypto wallet</a>
+        </div>
+      {/if}
+    </section>
+
+    <section class="bk-panel rise" style="--d: 260ms" aria-labelledby="recent-title">
+      <div class="sec-head"><h2 id="recent-title">Latest activity</h2><a href="/dashboard/activity">See all</a></div>
+      {#if overview.recent.length}
+        <ul class="bk-list">
+          {#each overview.recent.slice(0, 6) as r}
+            <li class="bk-row">
+              <Coin currency={r.currency} />
+              <span class="bk-what"><b>{r.description || activityLabel(r.kind)}</b><em>{activityLabel(r.kind)} · {dateTime(r.postedAtUtc)}</em></span>
+              <span class="bk-amt" class:in={!r.amount.startsWith('-')}>{r.amount.startsWith('-') ? '' : '+'}{amountText(r.amount, r.currency)} {r.currency}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="bk-empty">No activity yet. Receive money or crypto to get started.</p>
+      {/if}
+    </section>
+  {:else if data.bankConfigured && !data.bankError && !data.membership}
+    <section class="bk-grid2 rise" style="--d: 60ms">
+      <div class="bk-panel">
+        <h2>Open your Diraco account</h2>
+        {#if form && 'message' in form && form.message}<p class="alert alert--error">{form.message}</p>{/if}
+        <form method="POST" action="?/open" use:enhance={() => { busy = true; return async ({ update }) => { busy = false; await update(); }; }}>
+          <div class="field">
+            <label for="legalName">Full legal name</label>
+            <input id="legalName" name="legalName" class="input" class:is-invalid={fields.legalName} required minlength="2" maxlength="200" value={v.legalName ?? ''} autocomplete="name" />
+            {#if fields.legalName}<span class="error">{fields.legalName}</span>{:else}<span class="hint">As on your passport or ID.</span>{/if}
+          </div>
+          <div class="bk-row2">
+            <div class="field">
+              <label for="dateOfBirth">Date of birth</label>
+              <input id="dateOfBirth" name="dateOfBirth" type="date" class="input" class:is-invalid={fields.dateOfBirth} required value={v.dateOfBirth ?? ''} autocomplete="bday" />
+              {#if fields.dateOfBirth}<span class="error">{fields.dateOfBirth}</span>{/if}
+            </div>
+            <div class="field">
+              <label for="countryCode">Country of residence</label>
+              <select id="countryCode" name="countryCode" class="input" value={v.countryCode ?? 'AE'}>
+                {#each countries as [code, name]}<option value={code}>{name}</option>{/each}
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label" id="cur-label">Main currency</span>
+            <div class="chips" role="radiogroup" aria-labelledby="cur-label">
+              {#each MONEY as c}
+                <label class="chip"><input type="radio" name="currency" value={c} checked={(v.currency ?? 'AED') === c} /><span>{c}</span></label>
+              {/each}
+            </div>
+            <span class="hint">You can add other currencies and crypto wallets later.</span>
+          </div>
+          <div class="field">
+            <label for="phone">Mobile number <span class="opt">(optional)</span></label>
+            <input id="phone" name="phone" class="input" maxlength="20" value={v.phone ?? ''} autocomplete="tel" inputmode="tel" />
+            {#if fields.phone}<span class="error">{fields.phone}</span>{/if}
+          </div>
+          <button class="btn btn--block" disabled={busy}>{busy ? 'Opening…' : 'Open my account'}</button>
+        </form>
+      </div>
+      <div class="bk-panel bk-panel--band why">
+        <h2>One account for money and crypto</h2>
+        <ul class="checks">
+          <li>Accounts in AED, EUR, USD and GBP</li>
+          <li>A Diraco Pay card for online and in-store payments</li>
+          <li>Wallets for USDC, Bitcoin and Ether: receive and send</li>
+          <li>Exchange between money and crypto in seconds</li>
+          <li>Pay DIRACO invoices from your balance</li>
+        </ul>
+        <SandboxNote>Accounts are opened in the sandbox: details are checked by our team, and all money is simulated.</SandboxNote>
+      </div>
+    </section>
+  {:else}
+    <BankGate />
+  {/if}
 </div>
 
 <style>
-  /* ---------- main ---------- */
-  .overview-page {
-    display: grid;
-    gap: 1.5rem;
-  }
+  .rise { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
 
-  .rise {
-    animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-    animation-delay: var(--d, 0ms);
-  }
+  .date { margin: 0 0 0.375rem; font-size: 0.875rem; color: var(--ad-muted); }
 
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: none; }
-  }
+  .row-1 { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.5rem; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .rise { animation: none; }
-  }
+  .overview { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 1.75rem; padding: 1.75rem; border-radius: var(--radius-xl); background: var(--ad-ink); color: #ffffff; box-shadow: var(--shadow-lg); }
+  .ov-top { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+  .ov-label { margin: 0; font-size: 0.9375rem; color: rgba(255, 255, 255, 0.65); }
+  .ov-amount { margin: 0.5rem 0 0; font-family: var(--ad-heading-font); font-weight: 800; font-size: clamp(2.25rem, 4.6vw, 3.5rem); letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .ov-amount small { font-size: 0.4em; font-weight: 700; letter-spacing: 0; color: rgba(255, 255, 255, 0.7); }
+  .ov-held { margin: 0.625rem 0 0; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.6); }
+  .ov-number { font-size: 0.75rem; color: rgba(255, 255, 255, 0.55); font-variant-numeric: tabular-nums; }
 
-  .hello {
-    display: flex;
-    justify-content: space-between;
-    align-items: end;
-    gap: 1rem;
-  }
+  .ov-assets { position: relative; z-index: 1; display: flex; gap: 0.25rem; width: max-content; max-width: 100%; padding: 0.25rem; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow-x: auto; scrollbar-width: none; }
+  .ov-assets::-webkit-scrollbar { display: none; }
+  .ov-assets button { flex: none; padding: 0.3rem 0.8rem; border: 0; border-radius: 999px; background: none; color: rgba(255, 255, 255, 0.75); font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+  .ov-assets button.on { background: #ffffff; color: var(--ad-ink); }
 
-  .date {
-    margin: 0 0 0.375rem;
-    font-size: 0.875rem;
-    color: var(--ad-muted);
-  }
+  .ov-quick { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-top: auto; }
+  .ov-quick a { display: grid; justify-items: center; gap: 0.5rem; padding: 0.875rem 0.5rem; border-radius: var(--radius-lg); background: rgba(255, 255, 255, 0.08); color: #ffffff; font-size: 0.8125rem; font-weight: 600; text-decoration: none; }
+  .ov-quick a:hover { background: rgba(255, 255, 255, 0.14); }
+  .ov-quick span { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: #ffffff; color: var(--ad-ink); font-size: 1rem; }
 
-  .hello h1 {
-    margin: 0;
-    font-size: clamp(2rem, 3.4vw, 2.875rem);
-    letter-spacing: -0.035em;
-    line-height: 1.05;
-  }
-
-  .hello-actions {
-    display: flex;
-    gap: 0.75rem;
-  }
-
-  .row-1 {
-    display: grid;
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-    gap: 1.5rem;
-  }
-
-  /* overview */
-  .overview {
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    padding: 1.75rem 1.75rem 1.25rem;
-    border-radius: var(--radius-xl);
-    background: var(--ad-ink);
-    color: #ffffff;
-    box-shadow: var(--shadow-lg);
-  }
-
-  .ov-top {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    justify-content: space-between;
-    align-items: start;
-    gap: 1rem;
-  }
-
-  .ov-label {
-    margin: 0;
-    font-size: 0.9375rem;
-    color: rgba(255, 255, 255, 0.65);
-  }
-
-  .ov-amount {
-    margin: 0.5rem 0 0;
-    font-family: var(--ad-heading-font);
-    font-weight: 800;
-    font-size: clamp(2.5rem, 4.6vw, 3.75rem);
-    letter-spacing: -0.035em;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .cur {
-    display: flex;
-    gap: 0.25rem;
-    padding: 0.25rem;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.1);
-  }
-
-  .cur button {
-    padding: 0.25rem 0.75rem;
-    border: 0;
-    border-radius: 999px;
-    background: none;
-    color: rgba(255, 255, 255, 0.75);
-    font: inherit;
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .cur button.on {
-    background: #ffffff;
-    color: var(--ad-ink);
-  }
-
-  .chart {
-    position: relative;
-    z-index: 1;
-    margin: auto 0 0;
-    padding-top: 2.5rem;
-  }
-
-  .plot {
-    position: relative;
-    height: 11rem;
-  }
-
-  .plot svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    cursor: crosshair;
-  }
-
-  .grid {
-    stroke: rgba(255, 255, 255, 0.1);
-    stroke-dasharray: 3 5;
-  }
-
-  .base {
-    stroke: rgba(255, 255, 255, 0.22);
-  }
-
-  .area {
-    fill: rgba(255, 255, 255, 0.08);
-  }
-
-  .line {
-    fill: none;
-    stroke: #ffffff;
-    stroke-width: 2;
-    stroke-linejoin: round;
-  }
-
-  .cross {
-    stroke: rgba(255, 255, 255, 0.4);
-    stroke-width: 1;
-  }
-
-  .dot {
-    position: absolute;
-    width: 0.75rem;
-    height: 0.75rem;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 0 0 3px var(--ad-ink);
-    transform: translate(-50%, -50%);
-    pointer-events: none;
-  }
-
-  .tip {
-    position: absolute;
-    top: -0.75rem;
-    display: grid;
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--radius-md);
-    background: #ffffff;
-    color: var(--ad-ink);
-    box-shadow: var(--shadow-lg);
-    font-size: 0.75rem;
-    white-space: nowrap;
-    transform: translate(-50%, -100%);
-    pointer-events: none;
-  }
-
-  .tip span {
-    color: var(--ad-muted);
-  }
-
-  .tip b {
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .months {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 0.625rem;
-    font-size: 0.6875rem;
-    color: rgba(255, 255, 255, 0.5);
-  }
-
-  .months span {
-    width: 0;
-    display: flex;
-    justify-content: center;
-    white-space: nowrap;
-  }
-
-  .months .on {
-    color: #ffffff;
-  }
-
-  .ring {
-    position: absolute;
-    border: 1px dashed rgba(255, 255, 255, 0.12);
-    border-radius: 50%;
-    aspect-ratio: 1;
-    pointer-events: none;
-  }
-
+  .ring { position: absolute; border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 50%; aspect-ratio: 1; pointer-events: none; }
   .r1 { width: 30rem; right: -10rem; top: -14rem; }
   .r2 { width: 18rem; right: -4rem; top: -8rem; }
 
-  /* bank card + currency tiles */
-  .side-col {
-    display: grid;
-    gap: 1.25rem;
-    align-content: start;
-  }
+  .side-col { display: grid; gap: 1.25rem; align-content: start; }
+  .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.875rem; }
+  .sec-head h2 { margin: 0; font-size: 1.125rem; }
+  .sec-head a { font-size: 0.875rem; font-weight: 600; color: var(--ad-ink); }
+  .bk-panel .sec-head { margin-bottom: 0.25rem; }
 
-  .bank-card {
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    aspect-ratio: 1.586;
-    padding: 1.25rem 1.375rem;
-    border: 1px solid var(--ad-card-line);
-    border-radius: 1.25rem;
-    background: linear-gradient(135deg, #ffffff 0%, #eef0f3 100%);
-    box-shadow: var(--shadow-lg);
-    transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
+  .empty-crypto { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; }
+  .empty-crypto p { margin: 0; color: var(--ad-muted); max-width: 34rem; }
 
-  .bank-card:hover {
-    transform: translateY(-4px) rotate(-1deg);
-  }
-
-  .bc-top {
-    position: relative;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .bc-logo {
-    height: 1.875rem;
-    width: auto;
-  }
-
-  .bc-chip {
-    width: 2.25rem;
-    height: 1.625rem;
-    border-radius: 0.375rem;
-    background: linear-gradient(135deg, #d9dbe0, #b9bcc3);
-  }
-
-  .bc-number {
-    position: relative;
-    margin: 0;
-    font-family: var(--ad-heading-font);
-    font-weight: 600;
-    font-size: 1.125rem;
-    letter-spacing: 0.08em;
-    color: var(--ad-ink);
-  }
-
-  .bc-bottom {
-    position: relative;
-    display: flex;
-    justify-content: space-between;
-    align-items: end;
-  }
-
-  .bc-bottom span {
-    display: grid;
-  }
-
-  .bc-bottom em {
-    font-style: normal;
-    font-size: 0.625rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ad-muted);
-  }
-
-  .bc-bottom b {
-    font-size: 0.9375rem;
-    color: var(--ad-ink);
-  }
-
-  .bc-pay {
-    font-family: var(--ad-heading-font);
-    font-weight: 800;
-    font-size: 1.25rem;
-    color: var(--ad-ink);
-  }
-
-  .bc-ring {
-    position: absolute;
-    right: -5rem;
-    bottom: -7rem;
-    width: 16rem;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    border: 1px dashed rgba(18, 20, 23, 0.14);
-  }
-
-  .tiles {
-    display: grid;
-    gap: 0.5rem;
-  }
-
-  .tile {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 0.875rem;
-    min-width: 0;
-    padding: 0.75rem 1rem;
-    border: 0;
-    border-radius: var(--radius-lg);
-    background: #ffffff;
-    box-shadow: var(--shadow-md);
-    font: inherit;
-    text-align: left;
-    color: var(--ad-ink);
-    cursor: pointer;
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
-  }
-
-  .tile:not(:disabled):hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-lg);
-  }
-
-  .tile:disabled {
-    cursor: default;
-    opacity: 0.55;
-  }
-
-  .tile.on {
-    box-shadow: 0 0 0 2px var(--ad-ink), var(--shadow-md);
-  }
-
-  .tile-cur {
-    padding: 0.25rem 0.625rem;
-    border-radius: 999px;
-    background: var(--ad-fill);
-    font-size: 0.6875rem;
-    font-weight: 700;
-  }
-
-  .tile b {
-    order: 3;
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .tile em {
-    font-style: normal;
-    font-size: 0.75rem;
-    color: var(--ad-muted);
-  }
-
-  /* quick actions */
-  .quick {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1rem;
-  }
-
-  .q {
-    display: grid;
-    gap: 0.125rem;
-    padding: 1.125rem 1.25rem;
-    border-radius: var(--radius-lg);
-    background: #ffffff;
-    box-shadow: var(--shadow-md);
-    color: var(--ad-ink);
-    text-decoration: none;
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
-  }
-
-  .q:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-lg);
-  }
-
-  .q--ink {
-    background: var(--ad-ink);
-    color: #ffffff;
-  }
-
-  .q-icon {
-    display: grid;
-    place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    margin-bottom: 0.875rem;
-    border-radius: 50%;
-    background: var(--ad-fill);
-  }
-
-  .q--ink .q-icon {
-    background: rgba(255, 255, 255, 0.14);
-  }
-
-  .q b {
-    font-size: 0.9375rem;
-  }
-
-  .q em {
-    font-style: normal;
-    font-size: 0.8125rem;
-    color: var(--ad-muted);
-  }
-
-  .q--ink em {
-    color: rgba(255, 255, 255, 0.65);
-  }
+  .why { display: grid; gap: 1rem; }
+  .why h2 { margin: 0; }
+  .opt { font-weight: 400; color: var(--ad-muted); }
+  .label { font-size: 0.875rem; font-weight: 600; color: var(--ad-ink); }
 
   @media (max-width: 1100px) {
-    .row-1 {
-      grid-template-columns: 1fr;
-    }
-
-    .side-col {
-      grid-template-columns: minmax(0, 22rem) 1fr;
-      align-items: start;
-    }
-
-    .quick {
-      grid-template-columns: repeat(2, 1fr);
-    }
+    .row-1 { grid-template-columns: 1fr; }
+    .side-col { grid-template-columns: minmax(0, 22rem) 1fr; align-items: start; }
   }
 
   @media (max-width: 640px) {
-    .hello-actions {
-      display: none;
-    }
-
-    .overview {
-      margin-inline: calc(-1 * var(--gutter));
-      border-radius: 0;
-    }
-
-    .side-col {
-      grid-template-columns: 1fr;
-    }
-
-
-    .quick {
-      gap: 0.75rem;
-    }
+    .overview { margin-inline: calc(-1 * var(--gutter)); border-radius: 0; }
+    .ov-quick { gap: 0.5rem; }
+    .side-col { grid-template-columns: 1fr; }
+    .empty-crypto { flex-direction: column; align-items: start; }
   }
 </style>

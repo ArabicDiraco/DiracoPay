@@ -1,9 +1,27 @@
 import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import { readReceipts, TEST_MODE } from '$lib/server/store';
+import { bank, bankConfigured, BankError, pickCustomer } from '$lib/server/bank';
+import type { BankMembership, BankOverview } from '$lib/bank';
 
-/** Every dashboard page needs a signed-in payer; signed-out visitors go to sign-in first. */
-export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
+/**
+ * Every dashboard page needs a signed-in payer; signed-out visitors go to sign-in first.
+ * Loads the payer's banking customer and overview (balances, accounts and wallets) for all dashboard pages.
+ */
+export const load: LayoutServerLoad = async ({ locals, cookies, url, depends }) => {
   if (!locals.user) redirect(303, `/login?redirectTo=${encodeURIComponent(url.pathname)}`);
-  return { receipts: await readReceipts(cookies, locals.user), testMode: TEST_MODE };
+  depends('bank:overview');
+  const receipts = await readReceipts(cookies, locals.user);
+  let membership: BankMembership | null = null;
+  let overview: BankOverview | null = null;
+  let bankError: string | null = null;
+  if (bankConfigured()) {
+    try {
+      membership = pickCustomer(await bank.memberships(locals.user));
+      if (membership && membership.status !== 'closed') overview = await bank.overview(locals.user, membership.reference);
+    } catch (e) {
+      bankError = e instanceof BankError ? e.message : 'Banking is unavailable right now.';
+    }
+  }
+  return { receipts, testMode: TEST_MODE, bankConfigured: bankConfigured(), membership, overview, bankError };
 };

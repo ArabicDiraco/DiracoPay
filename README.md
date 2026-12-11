@@ -1,6 +1,6 @@
 # Diraco Pay
 
-Payment site for DIRACO invoices, meant for **pay.diraco.com**. SvelteKit, in the Arabic Diraco house style. Paying itself happens in the Diraco Pay app; this site explains it, keeps the receipts and has the signed-in dashboard.
+Diraco Pay, meant for **pay.diraco.com**: the Diraco banking app (accounts, card, crypto wallets for USDC, BTC and ETH, send and receive, exchange) and the place to pay DIRACO invoices. SvelteKit, in the Arabic Diraco house style. Everything banking runs on the backend in `backend/`, **in the sandbox**: no real money or crypto moves.
 
 ## Pages
 
@@ -13,9 +13,13 @@ Payment site for DIRACO invoices, meant for **pay.diraco.com**. SvelteKit, in th
 | `/payments/{id}` | Step 3: receipt (printable) | `src/routes/payments/[id]/` |
 | `/payments` | How My payments works, with a screenshot of the app | `src/routes/payments/` |
 | `/blog`, `/blog/{slug}` | Blog: posts written in the admin panel (see below) | `src/routes/blog/`, `src/lib/server/blog.ts` |
-| `/dashboard` | After sign-in: Overview (year total, 12-month chart, Diraco Pay card, totals per currency, quick actions) | `src/routes/dashboard/` |
-| `/dashboard/activity` | Every payment by day, filter per currency | `src/routes/dashboard/activity/` |
-| `/dashboard/receipts` | Every receipt as a slip | `src/routes/dashboard/receipts/` |
+| `/dashboard` | After sign-in: Overview (balance per account or wallet, quick actions, the card, money and crypto tiles, latest activity). Before there is a banking customer: the form to open a Diraco account; while it's checked: a waiting message | `src/routes/dashboard/` |
+| `/dashboard/accounts` | Accounts and wallets; open a money account (AED, EUR, USD, GBP) or a crypto wallet (USDC, BTC, ETH) | `src/routes/dashboard/accounts/` |
+| `/dashboard/send` | Send: to a Diraco account, to a bank (IBAN beneficiary), crypto to a wallet address (with network), Exchange (price first, then confirm) | `src/routes/dashboard/send/` |
+| `/dashboard/receive` | Account number, or the wallet's address per network with Copy; sandbox test deposit for crypto | `src/routes/dashboard/receive/` |
+| `/dashboard/card` | Order a virtual or physical card, freeze/unfreeze, activate, cancel; sandbox test card payment | `src/routes/dashboard/card/` |
+| `/dashboard/activity` | Banking activity by day, filter per account, page by page | `src/routes/dashboard/activity/` |
+| `/dashboard/receipts` | Invoices: every DIRACO invoice receipt as a slip | `src/routes/dashboard/receipts/` |
 | `/dashboard/profile` | Account details, account settings, sign out | `src/routes/dashboard/profile/` |
 | `/help` | Questions and answers, contact. `/help#q2` opens question 2 | `src/routes/help/+page.svelte` (questions in `src/lib/help.ts`) |
 | `/search?q=…` | Results of the navbar search bar: your receipts (by receipt or invoice number, name, note), Help answers and pages | `src/routes/search/`, `src/lib/search.ts` |
@@ -47,7 +51,16 @@ The complete DIRACO API (.NET) lives in this repository under [`backend/`](backe
 
 Use the same key in the backend as `DiracoPay__ServiceKey`. If the backend can't be reached, confirming shows an error (nothing is paid) and lists fall back to this browser's receipts.
 
-## Test mode
+## Banking (sandbox)
+
+The banking pages call the backend's banking API (`/api/v1/banking/...`) from the site's server only (`src/lib/server/bank.ts`). The browser never sees the service key or a banking token.
+
+- **Sign-in link:** with the service key, the site exchanges the payer's auth.diraco.com id for a short-lived banking token (`POST /api/v1/diraco-pay/session`). The first time, the backend creates a plain customer user for that payer and remembers the link; a staff account is never used.
+- **Opening an account:** the payer fills in name, date of birth, country and main currency. The customer stays *being checked* until an officer verifies it in the admin banking console (sandbox KYC).
+- **Crypto:** USDC (Ethereum, Solana), BTC (Bitcoin), ETH (Ethereum). Receive addresses are made up for the sandbox; sends are checked for the address format, add a network fee and confirm at once. Exchange prices are sandbox prices.
+- Without `DIRACO_PAY_API_KEY` the banking pages say banking isn't connected; invoices still work.
+
+## Test mode (invoices)
 
 `TEST_MODE` in `src/lib/server/store.ts` is on. Diraco Pay is **not connected to a payment provider yet**: confirming only records a test receipt, no card details are asked for and no money moves. The draft and recent receipts are kept in HttpOnly cookies on the payer's browser; personal details never go into a URL.
 
