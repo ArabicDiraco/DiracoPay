@@ -1,20 +1,23 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { bank, BankError, currentCustomer } from '$lib/server/bank';
-import { MONEY, type BankCard, type BankSales, type BankTransfer } from '$lib/bank';
+import { MONEY, type BankActivity, type BankCard, type BankSales, type BankTransfer } from '$lib/bank';
 
 /** Personal: the payer's cards, for the card on the overview. Business: sales, payments waiting for approval and cards. */
 export const load: PageServerLoad = async ({ parent, locals }) => {
   const { membership } = await parent();
-  const none = { cards: [] as BankCard[], sales: null as BankSales | null, approvals: [] as BankTransfer[] };
+  const none = { cards: [] as BankCard[], sales: null as BankSales | null, approvals: [] as BankTransfer[], activity: [] as BankActivity[] };
   if (!locals.user || membership?.status !== 'active') return none;
   const u = locals.user, r = membership.reference;
-  const [cards, sales, approvals] = await Promise.all([
+  const business = membership.type === 'business';
+  const [cards, sales, approvals, activity] = await Promise.all([
     bank.cards(u, r).catch(() => [] as BankCard[]),
     membership.type === 'business' ? bank.sales(u, r).catch(() => null) : Promise.resolve(null),
-    membership.type === 'business' ? bank.pendingTransfers(u, r).then((p) => p.items).catch(() => [] as BankTransfer[]) : Promise.resolve([] as BankTransfer[])
+    business ? bank.pendingTransfers(u, r).then((p) => p.items).catch(() => [] as BankTransfer[]) : Promise.resolve([] as BankTransfer[]),
+    // personal desktop: the activity table and this month's card spend
+    business ? Promise.resolve([] as BankActivity[]) : bank.activity(u, r, { pageSize: 100 }).then((p) => p.items).catch(() => [] as BankActivity[])
   ]);
-  return { cards, sales, approvals };
+  return { cards, sales, approvals, activity };
 };
 
 export const actions: Actions = {

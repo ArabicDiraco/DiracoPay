@@ -8,6 +8,7 @@
   import CardFace from '$lib/components/bank/CardFace.svelte';
   import BankGate from '$lib/components/bank/BankGate.svelte';
   import BusinessHome from '$lib/components/bank/BusinessHome.svelte';
+  import PersonalDesktop from '$lib/components/bank/PersonalDesktop.svelte';
 
   /**
    * Overview of the Diraco Pay banking app: balances of the payer's accounts and crypto wallets, the card, quick actions
@@ -56,7 +57,7 @@
         <a href="/dashboard/get-paid?new=link" class="btn">Get paid</a>
       </div>
     {:else if active}
-      <div class="bk-actions">
+      <div class="bk-actions mob-only">
         <a href="/dashboard/receive" class="btn btn--secondary">Receive</a>
         <a href="/dashboard/send" class="btn">Send</a>
       </div>
@@ -67,6 +68,8 @@
     <BusinessHome {overview} sales={data.sales} approvals={data.approvals} role={data.membership?.role ?? 'viewer'}
       message={form && 'decided' in form ? String(form.decided) : form && 'message' in form && form.message ? String(form.message) : null} />
   {:else if active && overview && main}
+    <div class="desk"><PersonalDesktop {overview} activity={data.activity} {card} /></div>
+    <div class="mob">
     <div class="row-1">
       <section class="overview rise" style="--d: 60ms" aria-labelledby="ov-title">
         <div class="ov-top">
@@ -150,6 +153,7 @@
         <p class="bk-empty">No activity yet. Receive money or crypto to get started.</p>
       {/if}
     </section>
+    </div>
   {:else if data.bankConfigured && !data.bankError && !data.membership}
     <section class="bk-grid2 rise" style="--d: 60ms">
       <div class="bk-panel">
@@ -214,6 +218,13 @@
   @media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
 
   .date { margin: 0 0 0.375rem; font-size: 0.875rem; color: var(--ad-muted); }
+
+  /* desktop: statement-style overview; tablets and phones: the stacked overview */
+  .desk, .mob { display: contents; }
+  /* their children are grid items of the page: let them shrink, so a phone never scrolls sideways */
+  .desk > :global(*), .mob > * { min-width: 0; }
+  @media (min-width: 1024px) { .mob, .mob-only { display: none !important; } }
+  @media (max-width: 1023px) { .desk { display: none; } }
 
   .row-1 { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.5rem; }
 

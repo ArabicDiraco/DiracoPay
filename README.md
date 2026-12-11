@@ -13,12 +13,18 @@ Diraco Pay, meant for **pay.diraco.com**: the Diraco banking app (accounts, card
 | `/payments/{id}` | Step 3: receipt (printable) | `src/routes/payments/[id]/` |
 | `/payments` | How My payments works, with a screenshot of the app | `src/routes/payments/` |
 | `/blog`, `/blog/{slug}` | Blog: posts written in the admin panel (see below) | `src/routes/blog/`, `src/lib/server/blog.ts` |
-| `/dashboard` | After sign-in: Overview (balance per account or wallet, quick actions, the card, money and crypto tiles, latest activity). Before there is a banking customer: the form to open a Diraco account; while it's checked: a waiting message | `src/routes/dashboard/` |
+| `/dashboard` | After sign-in. **Personal**, desktop: statement-style overview (the card and the chosen account's available, reserved, in and out this month at the top; activity as a table; accounts, wallets and card in a right-hand column). Phones: the stacked overview. **Business**: sales today, 7 days and month, sales per day, Get paid, latest sales, payments waiting for approval, balances. Before there is a banking customer: the form to open a Diraco account; while it's checked: a waiting message | `src/routes/dashboard/`, `src/lib/components/bank/PersonalDesktop.svelte`, `BusinessHome.svelte` |
+| `/dashboard/switch` | Personal / Business switch (POST); the choice is kept in a cookie and checked against the payer's memberships | `src/routes/dashboard/switch/` |
+| `/dashboard/business` | Open a business account (checked by the team first: KYB) | `src/routes/dashboard/business/` |
+| `/dashboard/get-paid` | Business: payment links (one payment) and QR codes (any number of payments); copy, share, print the QR, switch off | `src/routes/dashboard/get-paid/` |
+| `/dashboard/sales` | Business: totals, sales per day, every payment, filter per link | `src/routes/dashboard/sales/` |
+| `/dashboard/team` | Business: people and roles (owner, admin, approver, initiator, viewer), second approval from an amount | `src/routes/dashboard/team/` |
+| `/l/{code}` | Public pay page of a payment link or QR code: the customer pays by test card or crypto and gets a receipt (sandbox) | `src/routes/l/[code]/` |
 | `/dashboard/accounts` | Accounts and wallets; open a money account (AED, EUR, USD, GBP) or a crypto wallet (USDC, BTC, ETH) | `src/routes/dashboard/accounts/` |
 | `/dashboard/send` | Send: to a Diraco account, to a bank (IBAN beneficiary), crypto to a wallet address (with network), Exchange (price first, then confirm) | `src/routes/dashboard/send/` |
 | `/dashboard/receive` | Account number, or the wallet's address per network with Copy; sandbox test deposit for crypto | `src/routes/dashboard/receive/` |
 | `/dashboard/card` | Order a virtual or physical card, freeze/unfreeze, activate, cancel; sandbox test card payment | `src/routes/dashboard/card/` |
-| `/dashboard/activity` | Banking activity by day, filter per account, page by page | `src/routes/dashboard/activity/` |
+| `/dashboard/activity` | Banking activity: a table on desktop, by day on phones; filter per account, page by page | `src/routes/dashboard/activity/` |
 | `/dashboard/receipts` | Invoices: every DIRACO invoice receipt as a slip | `src/routes/dashboard/receipts/` |
 | `/dashboard/profile` | Account details, account settings, sign out | `src/routes/dashboard/profile/` |
 | `/help` | Questions and answers, contact. `/help#q2` opens question 2 | `src/routes/help/+page.svelte` (questions in `src/lib/help.ts`) |
@@ -58,6 +64,7 @@ The banking pages call the backend's banking API (`/api/v1/banking/...`) from th
 - **Sign-in link:** with the service key, the site exchanges the payer's auth.diraco.com id for a short-lived banking token (`POST /api/v1/diraco-pay/session`). The first time, the backend creates a plain customer user for that payer and remembers the link; a staff account is never used.
 - **Opening an account:** the payer fills in name, date of birth, country and main currency. The customer stays *being checked* until an officer verifies it in the admin banking console (sandbox KYC).
 - **Crypto:** USDC (Ethereum, Solana), BTC (Bitcoin), ETH (Ethereum). Receive addresses are made up for the sandbox; sends are checked for the address format, add a network fee and confirm at once. Exchange prices are sandbox prices.
+- **Business:** a payer can open a business account next to their personal one and switch between them. Business customers get paid with payment links and QR codes: the backend posts each payment (minus 1.5% for card, 1% for crypto) to the business account; customers pay on `/l/{code}`, which reads the link through the service key (`/api/v1/diraco-pay/links/...`). Sandbox only: no card details are asked for and no crypto moves.
 - Without `DIRACO_PAY_API_KEY` the banking pages say banking isn't connected; invoices still work.
 
 ## Test mode (invoices)

@@ -19,6 +19,8 @@
     return acc;
   }, []);
   $: pages = Math.max(1, Math.ceil(data.activity.total / data.activity.pageSize));
+  const dateOnly = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
+  const timeOnly = (iso: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(iso));
   const link = (account: string | null, page = 1) => {
     const p = new URLSearchParams();
     if (account) p.set('account', account);
@@ -55,6 +57,23 @@
       {#if data.failed}
         <p class="alert alert--error">Activity can’t be loaded right now. Try again in a moment.</p>
       {:else if groups.length}
+        <!-- desktop: a statement table -->
+        <table class="tbl">
+          <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Account</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Balance</th></tr></thead>
+          <tbody>
+            {#each items as r}
+              <tr>
+                <td class="when"><b>{dateOnly(r.postedAtUtc)}</b><span>{timeOnly(r.postedAtUtc)} UTC</span></td>
+                <td class="what"><b>{r.description || activityLabel(r.kind)}</b><span>{activityLabel(r.kind)} · {r.transactionReference}</span></td>
+                <td><span class="acc"><Coin currency={r.currency} />{r.currency} · …{r.accountNumber.slice(-4)}</span></td>
+                <td class="num amt" class:in={!r.amount.startsWith('-')}>{r.amount.startsWith('-') ? '' : '+'}{amountText(r.amount, r.currency)} {r.currency}</td>
+                <td class="num bal">{amountText(r.balanceAfter, r.currency)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        <!-- tablets and phones: grouped by day -->
+        <div class="byday">
         {#each groups as g}
           <p class="day">{g.day}</p>
           <ul class="bk-list">
@@ -70,6 +89,7 @@
             {/each}
           </ul>
         {/each}
+        </div>
         {#if pages > 1}
           <nav class="pager" aria-label="Pages">
             {#if data.activity.page > 1}<a class="btn btn--secondary" href={link(data.accountId, data.activity.page - 1)}>Newer</a>{:else}<span></span>{/if}
@@ -92,5 +112,25 @@
   .end { display: grid; justify-items: end; }
   .end em { font-style: normal; font-size: 0.75rem; color: var(--ad-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .filter { justify-self: start; max-width: 100%; }
+  .tbl { display: none; width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  .tbl th { padding: 0.625rem 0.75rem; text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--ad-muted); background: var(--ad-fill); }
+  .tbl th:first-child { border-radius: 10px 0 0 10px; }
+  .tbl th:last-child { border-radius: 0 10px 10px 0; }
+  .tbl td { padding: 0.75rem; border-bottom: 1px solid var(--ad-line); vertical-align: middle; }
+  .tbl tr:last-child td { border-bottom: 0; }
+  .tbl td > span:not(.acc) { display: block; font-size: 0.75rem; color: var(--ad-muted); }
+  .tbl .when { white-space: nowrap; }
+  .tbl .what { width: 45%; max-width: 0; }
+  .tbl .what b, .tbl .what span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tbl .acc { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; white-space: nowrap; }
+  .tbl .acc :global(.bk-coin) { width: 1.5rem; height: 1.5rem; font-size: 0.5rem; }
+  .tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tbl .amt { font-weight: 600; }
+  .tbl .amt.in { color: var(--ad-success); }
+  .tbl .bal { color: var(--ad-muted); }
+  @media (min-width: 1024px) {
+    .tbl { display: table; }
+    .byday { display: none; }
+  }
   .pager { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1.25rem; font-size: 0.875rem; color: var(--ad-muted); }
 </style>
