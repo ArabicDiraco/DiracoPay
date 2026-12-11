@@ -11,10 +11,10 @@ export const load: PageServerLoad = async ({ cookies, setHeaders }) => {
 };
 
 export const actions: Actions = {
-  default: async ({ cookies }) => {
+  default: async ({ cookies, locals }) => {
     const details = readDraft(cookies);
     if (!details) redirect(303, '/pay');
-    const receipt = confirm(cookies, details);
+    const receipt = await confirm(cookies, details, locals.user);
     redirect(303, `/payments/${receipt.id}?new=1`);
   }
 };

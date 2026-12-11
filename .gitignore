@@ -7,3 +7,13 @@ build/
 .DS_Store
 .claude/
 *.log
+
+# Backend (.NET)
+bin/
+obj/
+*.user
+*.suo
+.vs/
+App_Data/
+uploads/
+backend/**/cms-install.json

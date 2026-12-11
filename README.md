@@ -36,11 +36,22 @@ Needs, server-side only (see `.env.example`): `AUTH_BASE_URL`, `AUTH_APP_ID` (`d
 
 Write a post in the admin panel under **News** and give it the tag **`diraco-pay`**. Diraco Pay reads published posts from the public news API (the same one diraco.com uses): `GET /api/v1/news?tag=diraco-pay` and `GET /api/v1/news/{slug}`. Set `ARABICDIRACO_API_URL` to that API. No key is needed. When the API cannot be reached, the blog shows "No posts yet" and the home page shows the built-in guides.
 
+## Backend (`backend/`)
+
+The complete DIRACO API (.NET) lives in this repository under [`backend/`](backend/README.md), with a Diraco Pay module for receipts. The site talks to it server-side only (`src/lib/server/store.ts`):
+
+| Setting (site `.env`) | Effect |
+|---|---|
+| `DIRACO_PAY_API_KEY` empty | The site works on its own: receipts are kept only in a cookie on the payer's browser |
+| `DIRACO_PAY_API_KEY` + `DIRACO_PAY_API_URL` set | Confirming records the receipt in the backend (`POST /api/v1/diraco-pay/receipts`, same draft = same receipt). A signed-in payer sees every receipt of their DIRACO account on any device (My payments, dashboard, search); signed out, only the receipts on this browser |
+
+Use the same key in the backend as `DiracoPay__ServiceKey`. If the backend can't be reached, confirming shows an error (nothing is paid) and lists fall back to this browser's receipts.
+
 ## Test mode
 
-`TEST_MODE` in `src/lib/server/store.ts` is on. Diraco Pay is **not connected to a payment provider yet**: confirming only records a test receipt, no card details are asked for and no money moves. The draft and the receipts are kept in HttpOnly cookies on the payer's browser; personal details never go into a URL.
+`TEST_MODE` in `src/lib/server/store.ts` is on. Diraco Pay is **not connected to a payment provider yet**: confirming only records a test receipt, no card details are asked for and no money moves. The draft and recent receipts are kept in HttpOnly cookies on the payer's browser; personal details never go into a URL.
 
-To take real payments, `confirm()` must hand the payment to a provider's hosted checkout (so this site never touches card details) through the Arabic Diraco payments API (`POST /api/v1/payments`), and receipts must come from the API instead of the cookie.
+To take real payments, the backend must hand the payment to a provider's hosted checkout (so this site never touches card details) and mark the receipt paid from the provider's webhook.
 
 ## Run locally
 
@@ -50,6 +61,8 @@ pnpm install
 pnpm dev                  # http://localhost:3003
 pnpm test
 pnpm build && node build  # production server
+
+cd backend && docker compose up --build   # backend: Postgres + API on :5000 (see backend/README.md)
 ```
 
 The DIRACO sign-in SDK (`@prysel/sso`) is included in `vendor/prysel-sso` (see its `SOURCE.md`), so this repository installs on its own.

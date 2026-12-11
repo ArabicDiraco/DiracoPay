@@ -1,8 +1,8 @@
 import type { PageServerLoad } from './$types';
 import { readReceipts } from '$lib/server/store';
 
-/** My payments: the recent receipts kept on this browser. */
-export const load: PageServerLoad = async ({ cookies, setHeaders }) => {
+/** My payments: the payer's receipts (their DIRACO account's when signed in, and this browser's). */
+export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
   setHeaders({ 'cache-control': 'no-store' });
-  return { receipts: readReceipts(cookies) };
+  return { receipts: await readReceipts(cookies, locals.user) };
 };

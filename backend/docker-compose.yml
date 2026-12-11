@@ -1,0 +1,58 @@
+# =============================================================================
+# Diraco Pay backend, local: PostgreSQL 16 + the API on http://localhost:5000
+#
+#   cd backend && docker compose up --build
+#
+# The Pay site (repository root) then runs with `pnpm dev` and, in its .env:
+#   DIRACO_PAY_API_URL=http://localhost:5000
+#   DIRACO_PAY_API_KEY=<the same value as DIRACO_PAY_SERVICE_KEY below>
+# Local use only: the defaults below are not secrets and must never be used in production.
+# =============================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: diraco_pay
+      POSTGRES_USER: diraco_pay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - diraco_pay_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U diraco_pay -d diraco_pay"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:5000
+      ConnectionStrings__DefaultConnection: ${DATABASE_URL:-Host=db;Port=5432;Database=diraco_pay;Username=diraco_pay;Password=local-only-password}
+      ConnectionStrings__Redis: "none"
+      Jwt__Secret: "${JWT_SECRET:-LocalComposeJwtSigningKey-MustBeRotatedForProduction-2026}"
+      Jwt__Issuer: "https://diraco.com"
+      Jwt__Audience: "https://diraco.com"
+      Storage__Provider: "Local"
+      Payment__Provider: "Simulated"
+      DiracoPay__ServiceKey: "${DIRACO_PAY_SERVICE_KEY:-local-diraco-pay-key-change-me-0123456789}"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - diraco_pay_uploads:/app/uploads
+      - diraco_pay_app_data:/app/App_Data
+
+volumes:
+  diraco_pay_postgres:
+  diraco_pay_uploads:
+  diraco_pay_app_data:
