@@ -110,7 +110,7 @@
                   <input id="threshold" name="threshold" class="input" inputmode="decimal" required value={v.threshold ?? data.threshold ?? '10000.00'} />
                 </div>
               {/if}
-              <button class="btn btn--secondary btn--sm">Save</button>
+              <button class="btn btn--sm">Save</button>
             </form>
           {:else}
             <p><b>{data.threshold ? `From ${amountText(data.threshold, 'AED')} AED` : 'Off'}</b></p>
@@ -142,7 +142,9 @@
   .role-opt em { font-style: normal; font-size: 0.8125rem; color: var(--ad-muted); }
   .muted { margin: 0 0 1rem; font-size: 0.875rem; color: var(--ad-muted); }
   form .chips { margin-bottom: 1rem; }
-  .bk-panel--band :global(.chip span) { background: #ffffff; }
+  /* on the grey band: white for what isn't chosen, so the chosen one still reads dark */
+  .bk-panel--band .chip input:not(:checked) + span { background: #ffffff; }
+  .bk-panel--band .input { background: #ffffff; }
 
   @media (max-width: 960px) {
     .layout { grid-template-columns: minmax(0, 1fr); }

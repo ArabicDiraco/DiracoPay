@@ -87,7 +87,7 @@
                   <td class="muted">{dateTime(x.createdAtUtc).replace(' UTC', '')}</td>
                   <td><b>{x.payerName}</b>{#if x.payerEmail}<span class="sub">{x.payerEmail}</span>{/if}</td>
                   <td class="ttl"><span class="one">{x.linkTitle}</span><span class="sub">{x.reference}</span></td>
-                  <td>{method(x)}{#if x.cryptoAmount}<span class="sub">{amountText(x.cryptoAmount, x.cryptoAsset ?? '')} {x.cryptoAsset}</span>{/if}</td>
+                  <td class="pw">{method(x)}{#if x.cryptoAmount}<span class="sub">{amountText(x.cryptoAmount, x.cryptoAsset ?? '')} {x.cryptoAsset}</span>{/if}</td>
                   <td class="num">{amountText(x.amount, x.currency)} {x.currency}<span class="sub">fee {amountText(x.fee, x.currency)}</span></td>
                   <td class="num in">+{amountText(x.net, x.currency)}</td>
                 </tr>
@@ -142,6 +142,7 @@
   .tbl .in { color: var(--ad-success); font-weight: 600; }
   .tbl .sub { display: block; font-size: 0.75rem; font-weight: 400; color: var(--ad-muted); }
   .tbl .ttl { max-width: 11rem; }
+  .tbl .pw { white-space: nowrap; }
   .tbl .one { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tbl th:first-child::after { content: ' (UTC)'; font-weight: 400; }
   .cards { display: none; }
