@@ -47,6 +47,8 @@
   }
   let from = '';
   $: from = fitFrom(tab, accounts, from);
+  // while a price is shown, the side panel shows the account the exchange pays from
+  $: if (form?.quote && form.values?.from) from = form.values.from;
   $: fromAccount = accounts.find((a) => a.id === from);
 
   let to = '';
