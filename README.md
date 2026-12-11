@@ -1,0 +1,55 @@
+# Diraco Pay
+
+Payment site for DIRACO invoices, meant for **pay.diraco.com**. SvelteKit, in the Arabic Diraco house style. Paying itself happens in the Diraco Pay app; this site explains it, keeps the receipts and has the signed-in dashboard.
+
+## Pages
+
+| Address | Page | File |
+|---|---|---|
+| `/` | Home: hero with phone mock-up, what you can pay with, guides slider (newest blog posts), three columns, two picture-and-text sections | `src/routes/+page.svelte` |
+| `/app` | Get the App: install Diraco Pay on the home screen (web app, `static/manifest.webmanifest`); linked from the navbar on phones and from the footer | `src/routes/app/+page.svelte` |
+| `/pay` | How paying works, with a screenshot of the app and Get the App. (The old web form is still at this address for direct POSTs and `/pay/review`.) | `src/routes/pay/` |
+| `/pay/review` | Step 2: check the details, confirm or change | `src/routes/pay/review/` |
+| `/payments/{id}` | Step 3: receipt (printable) | `src/routes/payments/[id]/` |
+| `/payments` | How My payments works, with a screenshot of the app | `src/routes/payments/` |
+| `/blog`, `/blog/{slug}` | Blog: posts written in the admin panel (see below) | `src/routes/blog/`, `src/lib/server/blog.ts` |
+| `/dashboard` | After sign-in: Overview (year total, 12-month chart, Diraco Pay card, totals per currency, quick actions) | `src/routes/dashboard/` |
+| `/dashboard/activity` | Every payment by day, filter per currency | `src/routes/dashboard/activity/` |
+| `/dashboard/receipts` | Every receipt as a slip | `src/routes/dashboard/receipts/` |
+| `/dashboard/profile` | Account details, account settings, sign out | `src/routes/dashboard/profile/` |
+| `/help` | Questions and answers, contact. `/help#q2` opens question 2 | `src/routes/help/+page.svelte` (questions in `src/lib/help.ts`) |
+| `/search?q=…` | Results of the navbar search bar: your receipts (by receipt or invoice number, name, note), Help answers and pages | `src/routes/search/`, `src/lib/search.ts` |
+
+Shared parts: header (logo only, menu, SmartSearch from the main site, person icon with My payments and Help), footer, step indicator and test-mode notice in `src/lib/components/`. Styles in `src/app.css` (same tokens as `apps/web/src/app.css`). Checks on the form fields in `src/lib/payment.ts`.
+
+## Logos
+
+From the brand kit (`ArabicDiraco.kitpack`): navbar logo `static/brand/arabic-diraco-logo.svg` (kit `logo/svg`), person icon `static/icons/user.png` (the blue icon of the main site, `apps/web/static/icons/user.png`), app icon, favicons and home-screen icon from the logo mark (kit `icon/svg/arabic-diraco-mark.svg`).
+
+## Sign-in (auth.diraco.com)
+
+The person icon in the navbar signs in at the central DIRACO auth platform, the same flow as `apps/diraco` (`@prysel/sso`, authorization code with PKCE): `/login` → `/auth/login` → auth.diraco.com → `/auth/callback` → back to the same page. Signed in, the icon opens a menu with the name and email, My payments, Help, Account settings (on auth.diraco.com) and Sign out (also signs out centrally). The Pay form fills in name and email. The session is an encrypted HttpOnly cookie (`diraco_pay_session`); no passwords or tokens are kept.
+
+Needs, server-side only (see `.env.example`): `AUTH_BASE_URL`, `AUTH_APP_ID` (`diraco-pay`), `AUTH_CLIENT_SECRET`, `SESSION_SECRET` (32+ characters), and `PUBLIC_SITE_URL=https://pay.diraco.com`. Register the app once in the auth repo with callback `https://pay.diraco.com/auth/callback`. Without these, the icon shows "Sign-in is unavailable".
+
+## Blog (written in the admin panel)
+
+Write a post in the admin panel under **News** and give it the tag **`diraco-pay`**. Diraco Pay reads published posts from the public news API (the same one diraco.com uses): `GET /api/v1/news?tag=diraco-pay` and `GET /api/v1/news/{slug}`. Set `ARABICDIRACO_API_URL` to that API. No key is needed. When the API cannot be reached, the blog shows "No posts yet" and the home page shows the built-in guides.
+
+## Test mode
+
+`TEST_MODE` in `src/lib/server/store.ts` is on. Diraco Pay is **not connected to a payment provider yet**: confirming only records a test receipt, no card details are asked for and no money moves. The draft and the receipts are kept in HttpOnly cookies on the payer's browser; personal details never go into a URL.
+
+To take real payments, `confirm()` must hand the payment to a provider's hosted checkout (so this site never touches card details) through the Arabic Diraco payments API (`POST /api/v1/payments`), and receipts must come from the API instead of the cookie.
+
+## Run locally
+
+```bash
+cp .env.example .env      # fill in the sign-in values; never commit .env
+pnpm install
+pnpm dev                  # http://localhost:3003
+pnpm test
+pnpm build && node build  # production server
+```
+
+The DIRACO sign-in SDK (`@prysel/sso`) is included in `vendor/prysel-sso` (see its `SOURCE.md`), so this repository installs on its own.
