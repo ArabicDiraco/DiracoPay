@@ -64,9 +64,23 @@ public sealed class BankTransferInput
     public string? Amount { get; set; }
     public Guid? QuoteId { get; set; }
     public string? Description { get; set; }
+    /// <summary>Crypto: the outside wallet address and the network (the asset's default network when empty).</summary>
+    public string? ToAddress { get; set; }
+    public string? Network { get; set; }
     /// <summary>Required: a retry with the same key returns the first transfer.</summary>
     public string? IdempotencyKey { get; set; }
 }
+
+/// <summary>Sandbox only: a simulated incoming crypto deposit to one of the customer's crypto accounts.</summary>
+public sealed class BankCryptoDepositInput
+{
+    public string? Amount { get; set; }
+    public string? Network { get; set; }
+}
+
+public sealed record BankReceiveAddressDto(string Network, string Address, bool Sandbox);
+
+public sealed record BankReceiveDto(Guid AccountId, string AccountNumber, string Currency, bool IsCrypto, List<BankReceiveAddressDto> Addresses, string Note);
 
 public sealed class BankDecisionInput
 {
@@ -185,7 +199,8 @@ public sealed record BankTransferDto(
     Guid Id, string Reference, Guid CustomerId, string Type, Guid FromAccountId, string FromAccountNumber, string? ToAccountNumber,
     string? BeneficiaryName, string Amount, string Currency, string CreditAmount, string CreditCurrency, string? FxRate, string Fee,
     string? Description, string Status, string? StatusReason, string? Rail, string? ProviderReference, Guid? TransactionId,
-    bool NeedsMyApproval, bool CanCancel, DateTime CreatedAtUtc, DateTime? CompletedAtUtc, List<BankTransferEventDto> History);
+    bool NeedsMyApproval, bool CanCancel, DateTime CreatedAtUtc, DateTime? CompletedAtUtc, List<BankTransferEventDto> History,
+    string? CryptoNetwork = null, string? CryptoAddress = null);
 
 public sealed record BankCardDto(Guid Id, Guid AccountId, string AccountNumber, string HolderName, string Form, string Brand,
     string Last4, string Expiry, string Status, string? DailyLimit, string? MonthlyLimit, bool OnlinePayments, bool Contactless,

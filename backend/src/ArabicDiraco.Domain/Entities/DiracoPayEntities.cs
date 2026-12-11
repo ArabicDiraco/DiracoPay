@@ -39,3 +39,17 @@ public static class DiracoPayReceiptStatus
     public const string Test = "test";
     public const string Paid = "paid";
 }
+
+/// <summary>
+/// Links a central DIRACO account (auth.diraco.com) to the platform user that Diraco Pay acts as in banking. Created on
+/// the payer's first sign-in to Diraco Pay. The platform user is always a plain user made for this link, never an
+/// existing staff account, so signing in to Diraco Pay can't lend anyone staff rights.
+/// </summary>
+public class DiracoPayIdentity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string CentralUserId { get; set; } = string.Empty;
+    public Guid UserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime LastSessionAtUtc { get; set; } = DateTime.UtcNow;
+}

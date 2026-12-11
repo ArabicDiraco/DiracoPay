@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using FluentAssertions;
@@ -115,5 +116,57 @@ public class DiracoPayIntegrationTests : IClassFixture<DiracoPayWebApplicationFa
     {
         var response = await Client().PostAsJsonAsync("/api/v1/diraco-pay/receipts", Body(Guid.NewGuid().ToString("N"), amount: (decimal)amount, reference: reference));
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    // ------------------------------------------------------------------ Sign-in link for banking
+
+    private async Task<JsonNode> Session(string central, string email, string name = "Pay Person")
+    {
+        var r = await Client().PostAsJsonAsync("/api/v1/diraco-pay/session", new { centralUserId = central, email, name });
+        r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+        return JsonNode.Parse(await r.Content.ReadAsStringAsync())!;
+    }
+
+    private HttpClient Bearer(JsonNode session)
+    {
+        var c = _factory.CreateClient();
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session["accessToken"]!.GetValue<string>());
+        return c;
+    }
+
+    [Fact]
+    public async Task A_central_account_gets_one_platform_user_and_can_open_a_bank_customer()
+    {
+        var central = "auth0|" + Guid.NewGuid().ToString("N");
+        var email = $"payer-{Guid.NewGuid():N}@example.com";
+        var first = await Session(central, email);
+        var again = await Session(central, email, "Pay Person Renamed");
+        again["userId"]!.GetValue<string>().Should().Be(first["userId"]!.GetValue<string>());
+
+        var bank = Bearer(again);
+        (await bank.GetAsync("/api/v1/banking/customers")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var register = await bank.PostAsJsonAsync("/api/v1/banking/customers", new { type = "personal", legalName = "Pay Person", dateOfBirth = "1990-01-01", currency = "AED" });
+        register.StatusCode.Should().Be(HttpStatusCode.Created, await register.Content.ReadAsStringAsync());
+
+        // Staff pages stay closed to a Diraco Pay user.
+        (await bank.GetAsync("/api/v1/banking/ops/summary")).StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Signing_in_with_a_staff_email_never_gives_the_staff_account()
+    {
+        var session = await Session("auth0|" + Guid.NewGuid().ToString("N"), "superadmin@diraco.com");
+        var bank = Bearer(session);
+        (await bank.GetAsync("/api/v1/banking/ops/summary")).StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+        var me = JsonNode.Parse(await (await bank.GetAsync("/api/v1/auth/me")).Content.ReadAsStringAsync());
+        me?.ToJsonString().Should().NotContain("superadmin@diraco.com");
+    }
+
+    [Fact]
+    public async Task A_session_needs_the_key_and_a_valid_email()
+    {
+        (await Client(null).PostAsJsonAsync("/api/v1/diraco-pay/session", new { centralUserId = "x", email = "a@example.com" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Client().PostAsJsonAsync("/api/v1/diraco-pay/session", new { centralUserId = "x", email = "nope" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client().PostAsJsonAsync("/api/v1/diraco-pay/session", new { centralUserId = "", email = "a@example.com" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 }

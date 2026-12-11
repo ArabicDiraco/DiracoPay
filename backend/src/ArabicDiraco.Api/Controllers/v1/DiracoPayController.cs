@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ArabicDiraco.Application.Interfaces;
 using ArabicDiraco.Domain.Entities;
+using ArabicDiraco.Domain.Enums;
 
 namespace ArabicDiraco.Api.Controllers.v1;
 
@@ -28,11 +29,89 @@ public partial class DiracoPayController : ControllerBase
 
     private readonly IApplicationDbContext _db;
     private readonly IConfiguration _configuration;
+    private readonly ITokenService _tokens;
+    private readonly IPasswordHasher _hasher;
 
-    public DiracoPayController(IApplicationDbContext db, IConfiguration configuration)
+    public DiracoPayController(IApplicationDbContext db, IConfiguration configuration, ITokenService tokens, IPasswordHasher hasher)
     {
         _db = db;
         _configuration = configuration;
+        _tokens = tokens;
+        _hasher = hasher;
+    }
+
+    public record SessionRequest(string? CentralUserId, string? Email, string? Name);
+
+    public record SessionResponse(string AccessToken, DateTime ExpiresAtUtc, Guid UserId);
+
+    /// <summary>
+    /// Signs a payer in to the platform for banking. The Pay site calls this after the payer signed in at auth.diraco.com,
+    /// with the central user id, email and name it got from there. The first time, a plain platform user is made and
+    /// linked to the central account; afterwards the same user is used. Returns a short-lived access token that the Pay
+    /// site keeps server-side and sends to <c>/api/v1/banking</c>. Never links to an existing account, so it can't hand
+    /// out staff rights.
+    /// </summary>
+    [HttpPost("session")]
+    public async Task<IActionResult> Session([FromBody] SessionRequest request, CancellationToken ct)
+    {
+        if (KeyProblem() is { } problem) return problem;
+        var central = (request.CentralUserId ?? "").Trim();
+        var email = (request.Email ?? "").Trim().ToLowerInvariant();
+        var name = (request.Name ?? "").Trim();
+        if (central.Length is 0 or > 128) return BadRequest(new { error = "centralUserId is required." });
+        if (email.Length > 200 || !EmailPattern().IsMatch(email)) return BadRequest(new { error = "A valid email is required." });
+        if (name.Length == 0) name = email.Split('@')[0];
+        if (name.Length > 100) name = name[..100];
+
+        var link = await _db.DiracoPayIdentities.FirstOrDefaultAsync(i => i.CentralUserId == central, ct);
+        User? user;
+        if (link is null)
+        {
+            // The real email only when no platform account uses it yet; otherwise a private placeholder, so the payer
+            // never takes over (or is merged with) an account somebody else signs in to.
+            var emailTaken = await _db.Users.IgnoreQueryFilters().AnyAsync(u => u.Email == email, ct);
+            var suffix = Convert.ToHexString(RandomNumberGenerator.GetBytes(5)).ToLowerInvariant();
+            user = new User
+            {
+                Email = emailTaken ? $"pay-{suffix}@users.pay.diraco.invalid" : email,
+                Username = $"pay_{suffix}",
+                DisplayName = name,
+                PasswordHash = _hasher.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(48))),
+                Role = UserRole.User,
+                Status = UserStatus.Active,
+                EmailConfirmed = !emailTaken
+            };
+            _db.Users.Add(user);
+            link = new DiracoPayIdentity { CentralUserId = central, UserId = user.Id };
+            _db.DiracoPayIdentities.Add(link);
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                // The payer's first two requests arrived together: use the link the other one made.
+                _db.Users.Remove(user);
+                _db.DiracoPayIdentities.Remove(link);
+                link = await _db.DiracoPayIdentities.AsNoTracking().FirstAsync(i => i.CentralUserId == central, ct);
+                var linkedId = link.UserId;
+                user = await _db.Users.AsNoTracking().FirstAsync(u => u.Id == linkedId, ct);
+            }
+        }
+        else
+        {
+            user = await _db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == link.UserId, ct);
+            if (user is null || user.IsDeleted) return StatusCode(StatusCodes.Status403Forbidden, new { error = "This account is closed." });
+            if (user.DisplayName != name) user.DisplayName = name;
+            link.LastSessionAtUtc = DateTime.UtcNow;
+            user.LastLoginAtUtc = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+        }
+        if (user.Status != UserStatus.Active || user.Role != UserRole.User)
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "This account can't use Diraco Pay right now." });
+
+        var minutes = int.TryParse(_configuration["Jwt:AccessTokenMinutes"], out var m) ? m : 15;
+        return Ok(new SessionResponse(_tokens.GenerateAccessToken(user), DateTime.UtcNow.AddMinutes(minutes), user.Id));
     }
 
     public record CreateReceiptRequest(

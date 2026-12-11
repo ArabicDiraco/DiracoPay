@@ -151,6 +151,7 @@ public interface IApplicationDbContext
     DbSet<SbomSnapshot> SbomSnapshots { get; }
     DbSet<SbomComponent> SbomComponents { get; }
     DbSet<DiracoPayReceipt> DiracoPayReceipts { get; }
+    DbSet<DiracoPayIdentity> DiracoPayIdentities { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

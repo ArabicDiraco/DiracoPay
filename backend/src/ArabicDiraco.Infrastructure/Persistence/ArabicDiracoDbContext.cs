@@ -186,6 +186,7 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<SbomSnapshot> SbomSnapshots => Set<SbomSnapshot>();
     public DbSet<SbomComponent> SbomComponents => Set<SbomComponent>();
     public DbSet<DiracoPayReceipt> DiracoPayReceipts => Set<DiracoPayReceipt>();
+    public DbSet<DiracoPayIdentity> DiracoPayIdentities => Set<DiracoPayIdentity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
 
@@ -1352,7 +1353,7 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(a => a.SystemKey).HasMaxLength(32);
             b.Property(a => a.Number).HasMaxLength(40).IsRequired();
             b.Property(a => a.Name).HasMaxLength(80).IsRequired();
-            b.Property(a => a.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+            b.Property(a => a.Currency).HasMaxLength(10).IsRequired();
             b.Property(a => a.Status).HasMaxLength(16).IsRequired();
             b.Property(a => a.Version).IsConcurrencyToken();
         });
@@ -1377,7 +1378,7 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.HasIndex(p => new { p.AccountId, p.Sequence }).IsUnique();
             b.HasIndex(p => p.TransactionId);
             b.HasOne<BankAccount>().WithMany().HasForeignKey(p => p.AccountId).OnDelete(DeleteBehavior.Restrict);
-            b.Property(p => p.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+            b.Property(p => p.Currency).HasMaxLength(10).IsRequired();
             b.Property(p => p.Description).HasMaxLength(300);
         });
 
@@ -1387,7 +1388,7 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.HasIndex(h => h.TransferId);
             b.HasIndex(h => new { h.CardId, h.Reason });
             b.HasOne<BankAccount>().WithMany().HasForeignKey(h => h.AccountId).OnDelete(DeleteBehavior.Restrict);
-            b.Property(h => h.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+            b.Property(h => h.Currency).HasMaxLength(10).IsRequired();
             b.Property(h => h.Reason).HasMaxLength(120).IsRequired();
             b.Property(h => h.Status).HasMaxLength(16).IsRequired();
         });
@@ -1403,7 +1404,7 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(x => x.Bic).HasMaxLength(11);
             b.Property(x => x.BankName).HasMaxLength(140);
             b.Property(x => x.CountryCode).HasMaxLength(2).IsFixedLength().IsRequired();
-            b.Property(x => x.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+            b.Property(x => x.Currency).HasMaxLength(10).IsRequired();
             b.Property(x => x.Status).HasMaxLength(16).IsRequired();
             b.Property(x => x.ScreeningStatus).HasMaxLength(20).IsRequired();
         });
@@ -1412,10 +1413,10 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
         {
             b.HasIndex(q => q.CustomerId);
             b.HasOne<BankCustomer>().WithMany().HasForeignKey(q => q.CustomerId).OnDelete(DeleteBehavior.Restrict);
-            b.Property(q => q.SellCurrency).HasMaxLength(3).IsFixedLength().IsRequired();
-            b.Property(q => q.BuyCurrency).HasMaxLength(3).IsFixedLength().IsRequired();
-            b.Property(q => q.MidRate).HasPrecision(28, 10);
-            b.Property(q => q.CustomerRate).HasPrecision(28, 10);
+            b.Property(q => q.SellCurrency).HasMaxLength(10).IsRequired();
+            b.Property(q => q.BuyCurrency).HasMaxLength(10).IsRequired();
+            b.Property(q => q.MidRate).HasPrecision(38, 18);
+            b.Property(q => q.CustomerRate).HasPrecision(38, 18);
             b.Property(q => q.Provider).HasMaxLength(40).IsRequired();
             b.Property(q => q.Status).HasMaxLength(16).IsRequired();
         });
@@ -1431,16 +1432,18 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.HasOne<BankAccount>().WithMany().HasForeignKey(t => t.FromAccountId).OnDelete(DeleteBehavior.Restrict);
             b.Property(t => t.Reference).HasMaxLength(20).IsRequired();
             b.Property(t => t.Type).HasMaxLength(16).IsRequired();
-            b.Property(t => t.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
-            b.Property(t => t.CreditCurrency).HasMaxLength(3).IsFixedLength().IsRequired();
-            b.Property(t => t.FxRate).HasPrecision(28, 10);
+            b.Property(t => t.Currency).HasMaxLength(10).IsRequired();
+            b.Property(t => t.CreditCurrency).HasMaxLength(10).IsRequired();
+            b.Property(t => t.FxRate).HasPrecision(38, 18);
             b.Property(t => t.Description).HasMaxLength(140);
             b.Property(t => t.Status).HasMaxLength(20).IsRequired();
             b.Property(t => t.StatusReason).HasMaxLength(500);
+            b.Property(t => t.CryptoNetwork).HasMaxLength(16);
+            b.Property(t => t.CryptoAddress).HasMaxLength(100);
             b.Property(t => t.IdempotencyKey).HasMaxLength(100).IsRequired();
             b.Property(t => t.RequestHash).HasMaxLength(64).IsRequired();
             b.Property(t => t.Rail).HasMaxLength(40);
-            b.Property(t => t.ProviderReference).HasMaxLength(64);
+            b.Property(t => t.ProviderReference).HasMaxLength(100);
             b.Property(t => t.Version).IsConcurrencyToken();
         });
 
@@ -1551,6 +1554,14 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(s => s.Branch).HasMaxLength(200);
             b.Property(s => s.SpecVersion).HasMaxLength(8).IsRequired();
             b.Property(s => s.ImportedByEmail).HasMaxLength(256);
+        });
+
+        modelBuilder.Entity<DiracoPayIdentity>(b =>
+        {
+            b.HasIndex(i => i.CentralUserId).IsUnique();
+            b.HasIndex(i => i.UserId).IsUnique();
+            b.Property(i => i.CentralUserId).HasMaxLength(128).IsRequired();
+            b.HasOne<User>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<DiracoPayReceipt>(b =>

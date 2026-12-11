@@ -183,7 +183,7 @@ public class BankTransfer : BaseEntity
 {
     public string Reference { get; set; } = string.Empty;
     public Guid CustomerId { get; set; }
-    /// <summary>internal (between Arabic Diraco accounts), fx (between a customer's own accounts) or external.</summary>
+    /// <summary>internal (between Arabic Diraco accounts), fx (between a customer's own accounts), external (to a bank) or crypto (to an outside wallet).</summary>
     public string Type { get; set; } = "internal";
     public Guid FromAccountId { get; set; }
     public Guid? ToAccountId { get; set; }
@@ -213,6 +213,9 @@ public class BankTransfer : BaseEntity
     /// <summary>Payment rail of an external transfer, and its reference there.</summary>
     public string? Rail { get; set; }
     public string? ProviderReference { get; set; }
+    /// <summary>Crypto send: the network (ethereum, solana, bitcoin) and the outside address. The tx hash is the ProviderReference.</summary>
+    public string? CryptoNetwork { get; set; }
+    public string? CryptoAddress { get; set; }
     public Guid? TransactionId { get; set; }
     public DateTime? CompletedAtUtc { get; set; }
     public Guid Version { get; set; } = Guid.NewGuid();

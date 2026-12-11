@@ -67,6 +67,16 @@ public sealed class BankingController : ControllerBase
         return Ok(statement);
     }
 
+    /// <summary>How to receive on an account: the account number, or the crypto receive addresses per network.</summary>
+    [HttpGet("customers/{customer}/accounts/{accountId:guid}/receive")]
+    public async Task<ActionResult<BankReceiveDto>> Receive(string customer, Guid accountId, CancellationToken ct) =>
+        await _banking.ReceiveAsync(customer, accountId, ct);
+
+    /// <summary>Sandbox: simulates an incoming crypto deposit on a crypto account.</summary>
+    [HttpPost("customers/{customer}/accounts/{accountId:guid}/simulate-deposit")]
+    public async Task<ActionResult<BankActivityDto>> SimulateDeposit(string customer, Guid accountId, [FromBody] BankCryptoDepositInput input, CancellationToken ct) =>
+        await _banking.SimulateCryptoDepositAsync(customer, accountId, input, ct);
+
     [HttpGet("customers/{customer}/members")]
     public async Task<ActionResult<List<BankMemberDto>>> Members(string customer, CancellationToken ct) => await _banking.MembersAsync(customer, ct);
 

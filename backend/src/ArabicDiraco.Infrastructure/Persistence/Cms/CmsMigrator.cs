@@ -85,6 +85,32 @@ public static class CmsMigrator
         new("20261211_13_diraco_pay",
             "Diraco Pay (pay.diraco.com): receipts of invoice payments, keyed by receipt number and the Pay site's idempotency key; test receipts until a payment provider is connected",
             db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "DiracoPayReceipts" })),
+
+        new("20261211_14_banking_crypto",
+            "Diraco Pay banking: crypto assets (USDC, BTC, ETH) in the sub-ledger. Currency codes widen to 10 characters, exchange rates keep 18 decimals (crypto rates are tiny numbers), crypto sends keep their network and outside address, and a transaction hash fits the provider reference",
+            _ => BankingCryptoStatements),
+
+        new("20261211_15_diraco_pay_identities",
+            "Diraco Pay sign-in: links a central DIRACO account (auth.diraco.com) to the plain platform user Diraco Pay acts as in banking",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "DiracoPayIdentities" })),
+    };
+
+    public static readonly IReadOnlyList<string> BankingCryptoStatements = new[]
+    {
+        "ALTER TABLE \"BankAccounts\" ALTER COLUMN \"Currency\" TYPE character varying(10);",
+        "ALTER TABLE \"BankPostings\" ALTER COLUMN \"Currency\" TYPE character varying(10);",
+        "ALTER TABLE \"BankHolds\" ALTER COLUMN \"Currency\" TYPE character varying(10);",
+        "ALTER TABLE \"BankBeneficiaries\" ALTER COLUMN \"Currency\" TYPE character varying(10);",
+        "ALTER TABLE \"BankFxQuotes\" ALTER COLUMN \"SellCurrency\" TYPE character varying(10);",
+        "ALTER TABLE \"BankFxQuotes\" ALTER COLUMN \"BuyCurrency\" TYPE character varying(10);",
+        "ALTER TABLE \"BankFxQuotes\" ALTER COLUMN \"MidRate\" TYPE numeric(38,18);",
+        "ALTER TABLE \"BankFxQuotes\" ALTER COLUMN \"CustomerRate\" TYPE numeric(38,18);",
+        "ALTER TABLE \"BankTransfers\" ALTER COLUMN \"Currency\" TYPE character varying(10);",
+        "ALTER TABLE \"BankTransfers\" ALTER COLUMN \"CreditCurrency\" TYPE character varying(10);",
+        "ALTER TABLE \"BankTransfers\" ALTER COLUMN \"FxRate\" TYPE numeric(38,18);",
+        "ALTER TABLE \"BankTransfers\" ALTER COLUMN \"ProviderReference\" TYPE character varying(100);",
+        "ALTER TABLE \"BankTransfers\" ADD COLUMN IF NOT EXISTS \"CryptoNetwork\" character varying(16);",
+        "ALTER TABLE \"BankTransfers\" ADD COLUMN IF NOT EXISTS \"CryptoAddress\" character varying(100);",
     };
 
     private static IReadOnlyList<string> BankingStatements(ArabicDiracoDbContext db)
