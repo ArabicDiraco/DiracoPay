@@ -177,6 +177,13 @@ a {
   width: 100%;
 }
 
+.btn--sm {
+  min-height: 2.25rem;
+  padding: 0.4375rem 0.875rem;
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

@@ -20,7 +20,7 @@ export const NETWORK_NAMES: Record<string, string> = { ethereum: 'Ethereum', sol
 export const isCrypto = (currency: string) => (CRYPTO as readonly string[]).includes(currency);
 
 export interface BankMembership { customerId: string; reference: string; type: string; displayName: string; status: string; verificationStatus: string; role: string }
-export interface BankCustomer { id: string; reference: string; type: string; displayName: string; legalName: string; email: string; status: string; verificationStatus: string; isSynthetic: boolean; myRole: string }
+export interface BankCustomer { id: string; reference: string; type: string; displayName: string; legalName: string; email: string; phone: string | null; countryCode: string; registrationNumber: string | null; dualApprovalThreshold: string | null; status: string; verificationStatus: string; isSynthetic: boolean; myRole: string }
 export interface BankBalance { ledger: string; available: string; held: string; availableMinor: number }
 export interface BankAccount { id: string; number: string; name: string; currency: string; kind: string; status: string; balance: BankBalance; createdAtUtc: string }
 export interface BankActivity { postingId: string; transactionId: string; transactionReference: string; kind: string; description: string; amount: string; amountMinor: number; currency: string; balanceAfter: string; accountId: string; accountNumber: string; postedAtUtc: string; transferId: string | null; cardId: string | null }
@@ -48,9 +48,32 @@ export const shortAddress = (a: string | null | undefined) => (!a ? '' : a.lengt
 
 export function activityLabel(kind: string): string {
   return ({ funding: 'Test money', transfer: 'Transfer', fx: 'Exchange', external_out: 'Bank payment', external_return: 'Returned payment',
-    card: 'Card payment', reversal: 'Reversal', crypto_out: 'Crypto sent', crypto_in: 'Crypto received' } as Record<string, string>)[kind] ?? kind;
+    card: 'Card payment', reversal: 'Reversal', crypto_out: 'Crypto sent', crypto_in: 'Crypto received', link_payment: 'Payment received' } as Record<string, string>)[kind] ?? kind;
 }
 
 export function dateTime(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(iso)) + ' UTC';
 }
+
+export interface BankMember { id: string; userId: string; email: string; name: string; role: string; status: string; createdAtUtc: string }
+export interface BankPaymentLink { id: string; code: string; title: string; description: string | null; amount: string | null; currency: string; accountId: string; accountNumber: string; reusable: boolean; acceptCard: boolean; acceptCrypto: boolean; status: string; paymentCount: number; paid: string; expiresAtUtc: string | null; createdAtUtc: string }
+export interface BankLinkPayment { id: string; reference: string; linkId: string; linkTitle: string; amount: string; fee: string; net: string; currency: string; method: string; cryptoAsset: string | null; cryptoAmount: string | null; cryptoNetwork: string | null; providerReference: string | null; payerName: string; payerEmail: string | null; createdAtUtc: string }
+export interface BankSales { totals: { currency: string; today: string; week: string; month: string; countMonth: number; netMonth: string }[]; days: { date: string; currency: string; amount: string; count: number }[]; recent: BankLinkPayment[]; activeLinks: number }
+export interface PublicLink { code: string; title: string; description: string | null; businessName: string; amount: string | null; currency: string; reusable: boolean; acceptCard: boolean; acceptCrypto: boolean; status: string; crypto: { asset: string; networks: string[]; amount: string | null }[]; sandbox: boolean }
+export interface LinkReceipt { reference: string; linkCode: string; title: string; businessName: string; amount: string; currency: string; method: string; cryptoAsset: string | null; cryptoAmount: string | null; cryptoNetwork: string | null; providerReference: string | null; payerName: string; createdAtUtc: string; sandbox: boolean }
+
+/** Roles of people on a business account, and what each may do. */
+export const ROLES: Record<string, string> = {
+  owner: 'Everything, including adding owners',
+  admin: 'Everything except adding owners',
+  approver: 'Approves payments made by others',
+  initiator: 'Makes payments and payment links',
+  viewer: 'Sees balances and sales only'
+};
+
+/** Countries offered when opening an account (residence, or where a business is registered). */
+export const COUNTRIES: [string, string][] = [
+  ['AE', 'United Arab Emirates'], ['SA', 'Saudi Arabia'], ['QA', 'Qatar'], ['KW', 'Kuwait'], ['BH', 'Bahrain'], ['OM', 'Oman'],
+  ['EG', 'Egypt'], ['JO', 'Jordan'], ['MA', 'Morocco'], ['NL', 'Netherlands'], ['GB', 'United Kingdom'], ['DE', 'Germany'],
+  ['FR', 'France'], ['BE', 'Belgium'], ['US', 'United States']
+];

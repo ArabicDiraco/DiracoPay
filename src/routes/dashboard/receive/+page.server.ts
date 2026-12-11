@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { bank, BankError, pickCustomer } from '$lib/server/bank';
+import { bank, BankError, currentCustomer } from '$lib/server/bank';
 import type { BankReceive } from '$lib/bank';
 
 /** How to receive on the chosen account: its account number, or its crypto addresses per network. */
@@ -19,14 +19,14 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
 
 export const actions: Actions = {
   /** Sandbox: a test deposit arrives on a crypto wallet, as if it came in on the network. */
-  deposit: async ({ request, locals }) => {
+  deposit: async ({ request, locals, cookies }) => {
     if (!locals.user) return fail(401, { message: 'Sign in first.' });
     const f = await request.formData();
     const accountId = String(f.get('accountId') ?? '');
     const amount = String(f.get('amount') ?? '').trim().replace(',', '.');
     const network = String(f.get('network') ?? '');
     try {
-      const m = pickCustomer(await bank.memberships(locals.user));
+      const m = await currentCustomer(locals.user, cookies);
       if (!m) return fail(400, { message: 'Open your Diraco account first.' });
       const posted = await bank.testDeposit(locals.user, m.reference, accountId, amount, network);
       return { deposited: `${posted.amount} ${posted.currency}`, amount };

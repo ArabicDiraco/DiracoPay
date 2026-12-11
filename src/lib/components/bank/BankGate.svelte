@@ -21,6 +21,9 @@
     <h2>Open your Diraco account first</h2>
     <p>One account for money in AED, EUR, USD and GBP, a payment card, and wallets for USDC, Bitcoin and Ether.</p>
     <a href="/dashboard" class="btn">Open an account</a>
+  {:else if state === 'pending' && d.membership.type === 'business'}
+    <h2>We’re checking your business</h2>
+    <p>We verify the company registration and the people behind it. The business account opens as soon as that’s done; switch to Personal to keep banking meanwhile.</p>
   {:else if state === 'pending'}
     <h2>We’re checking your details</h2>
     <p>Your Diraco account opens as soon as the verification is done. You’ll see it here; nothing else is needed from you now.</p>

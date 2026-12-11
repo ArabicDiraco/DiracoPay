@@ -2,11 +2,12 @@
   import { page } from '$app/stores';
   import { enhance } from '$app/forms';
   import type { ActionData, PageData } from './$types';
-  import { activityLabel, amountText, ASSET_NAMES, dateTime, isCrypto, MONEY } from '$lib/bank';
+  import { activityLabel, amountText, ASSET_NAMES, COUNTRIES, dateTime, isCrypto, MONEY } from '$lib/bank';
   import Coin from '$lib/components/bank/Coin.svelte';
   import SandboxNote from '$lib/components/bank/SandboxNote.svelte';
   import CardFace from '$lib/components/bank/CardFace.svelte';
   import BankGate from '$lib/components/bank/BankGate.svelte';
+  import BusinessHome from '$lib/components/bank/BusinessHome.svelte';
 
   /**
    * Overview of the Diraco Pay banking app: balances of the payer's accounts and crypto wallets, the card, quick actions
@@ -17,6 +18,7 @@
 
   $: user = $page.data.user;
   $: firstName = (user?.displayName ?? '').split(' ')[0] || 'there';
+  $: business = data.membership?.type === 'business';
   $: overview = data.overview;
   $: active = overview?.customer.status === 'active';
   $: accounts = overview?.accounts ?? [];
@@ -30,11 +32,7 @@
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const countries = [
-    ['AE', 'United Arab Emirates'], ['SA', 'Saudi Arabia'], ['QA', 'Qatar'], ['KW', 'Kuwait'], ['BH', 'Bahrain'], ['OM', 'Oman'],
-    ['EG', 'Egypt'], ['JO', 'Jordan'], ['MA', 'Morocco'], ['NL', 'Netherlands'], ['GB', 'United Kingdom'], ['DE', 'Germany'],
-    ['FR', 'France'], ['BE', 'Belgium'], ['US', 'United States']
-  ];
+  const countries = COUNTRIES;
   let v: Record<string, string>;
   $: v = (form as { values?: Record<string, string> } | null)?.values ?? { legalName: user?.displayName ?? '', countryCode: 'AE', currency: 'AED' };
   $: fields = ((form as { fields?: Record<string, string> } | null)?.fields ?? {}) as Record<string, string>;
@@ -50,9 +48,14 @@
   <header class="bk-head rise">
     <div>
       <p class="date">{today}</p>
-      <h1>{greeting}, {firstName}</h1>
+      <h1>{business && active ? overview?.customer.displayName : `${greeting}, ${firstName}`}</h1>
     </div>
-    {#if active}
+    {#if active && business}
+      <div class="bk-actions">
+        <a href="/dashboard/sales" class="btn btn--secondary">Sales</a>
+        <a href="/dashboard/get-paid?new=link" class="btn">Get paid</a>
+      </div>
+    {:else if active}
       <div class="bk-actions">
         <a href="/dashboard/receive" class="btn btn--secondary">Receive</a>
         <a href="/dashboard/send" class="btn">Send</a>
@@ -60,7 +63,10 @@
     {/if}
   </header>
 
-  {#if active && overview && main}
+  {#if active && overview && business}
+    <BusinessHome {overview} sales={data.sales} approvals={data.approvals} role={data.membership?.role ?? 'viewer'}
+      message={form && 'decided' in form ? String(form.decided) : form && 'message' in form && form.message ? String(form.message) : null} />
+  {:else if active && overview && main}
     <div class="row-1">
       <section class="overview rise" style="--d: 60ms" aria-labelledby="ov-title">
         <div class="ov-top">

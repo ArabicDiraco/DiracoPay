@@ -1,20 +1,39 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { bank, BankError } from '$lib/server/bank';
-import { MONEY } from '$lib/bank';
+import { bank, BankError, currentCustomer } from '$lib/server/bank';
+import { MONEY, type BankCard, type BankSales, type BankTransfer } from '$lib/bank';
 
-/** The payer's cards, for the card on the overview. */
+/** Personal: the payer's cards, for the card on the overview. Business: sales, payments waiting for approval and cards. */
 export const load: PageServerLoad = async ({ parent, locals }) => {
   const { membership } = await parent();
-  if (!locals.user || membership?.status !== 'active') return { cards: [] };
-  try {
-    return { cards: await bank.cards(locals.user, membership.reference) };
-  } catch {
-    return { cards: [] };
-  }
+  const none = { cards: [] as BankCard[], sales: null as BankSales | null, approvals: [] as BankTransfer[] };
+  if (!locals.user || membership?.status !== 'active') return none;
+  const u = locals.user, r = membership.reference;
+  const [cards, sales, approvals] = await Promise.all([
+    bank.cards(u, r).catch(() => [] as BankCard[]),
+    membership.type === 'business' ? bank.sales(u, r).catch(() => null) : Promise.resolve(null),
+    membership.type === 'business' ? bank.pendingTransfers(u, r).then((p) => p.items).catch(() => [] as BankTransfer[]) : Promise.resolve([] as BankTransfer[])
+  ]);
+  return { cards, sales, approvals };
 };
 
 export const actions: Actions = {
+  /** Business: approve or reject a payment someone else made that needs a second approval. */
+  decide: async ({ request, locals, cookies }) => {
+    if (!locals.user) return fail(401, { message: 'Sign in first.' });
+    const f = await request.formData();
+    const decision = f.get('decision') === 'reject' ? 'reject' : 'approve';
+    try {
+      const m = await currentCustomer(locals.user, cookies);
+      if (!m) return fail(400, { message: 'Open your Diraco account first.' });
+      const t = await bank.decide(locals.user, m.reference, String(f.get('id') ?? ''), decision);
+      return { decided: `${t.reference} ${decision === 'approve' ? 'is approved' : 'is rejected'}.` };
+    } catch (e) {
+      if (e instanceof BankError) return fail(e.status >= 500 ? 503 : 400, { message: e.message });
+      throw e;
+    }
+  },
+
   /** Opens the payer's personal Diraco account. It starts pending until the verification is decided. */
   open: async ({ request, locals }) => {
     if (!locals.user) return fail(401, { message: 'Sign in first.' });
