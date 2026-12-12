@@ -29,6 +29,7 @@
   const businessMenu = [
     { href: '/dashboard', label: 'Home', icon: 'M3 12l9-8 9 8M5 10v10h14V10' },
     { href: '/dashboard/get-paid', label: 'Get paid', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2' },
+    { href: '/dashboard/online', label: 'Online payments', icon: 'M2 6h20v12H2zM2 10h20M6 15h4M15 15h3' },
     { href: '/dashboard/sales', label: 'Sales', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { href: '/dashboard/accounts', label: 'Accounts', icon: 'M3 7h18v12H3zM3 11h18M7 15h3' },
     { href: '/dashboard/send', label: 'Payouts', icon: 'M5 12h14M13 6l6 6-6 6' },

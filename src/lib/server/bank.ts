@@ -35,7 +35,7 @@ export function bankConfigured(): boolean {
   return backend() !== null;
 }
 
-function apiUrl(): string {
+export function apiUrl(): string {
   return (env.DIRACO_PAY_API_URL || env.ARABICDIRACO_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 }
 
@@ -67,11 +67,11 @@ export function forgetBankSession(userId: string) {
   tokens.delete(userId);
 }
 
-async function call<T>(user: PayUser, path: string, init: RequestInit = {}, retried = false): Promise<T> {
+async function call<T>(user: PayUser, path: string, init: RequestInit = {}, retried = false, prefix = '/api/v1/banking'): Promise<T> {
   const t = await token(user, retried);
   let res: Response;
   try {
-    res = await fetch(apiUrl() + '/api/v1/banking' + path, {
+    res = await fetch(apiUrl() + prefix + path, {
       ...init,
       headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Bearer ${t}`, ...(init.headers ?? {}) },
       signal: AbortSignal.timeout(TIMEOUT_MS)
@@ -79,26 +79,26 @@ async function call<T>(user: PayUser, path: string, init: RequestInit = {}, retr
   } catch {
     throw new BankError(503, 'Diraco Pay can’t be reached right now. Please try again in a moment.');
   }
-  if (res.status === 401 && !retried) return call<T>(user, path, init, true);
+  if (res.status === 401 && !retried) return call<T>(user, path, init, true, prefix);
   return answer<T>(res);
 }
 
 /** A call whose answer is a file (text) rather than JSON, such as a CSV statement. */
-async function callText(user: PayUser, path: string, retried = false): Promise<string> {
+async function callText(user: PayUser, path: string, retried = false, prefix = '/api/v1/banking'): Promise<string> {
   const t = await token(user, retried);
   let res: Response;
   try {
-    res = await fetch(apiUrl() + '/api/v1/banking' + path, { headers: { accept: 'text/csv', authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(apiUrl() + prefix + path, { headers: { accept: 'text/csv', authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     throw new BankError(503, 'Diraco Pay can’t be reached right now. Please try again in a moment.');
   }
-  if (res.status === 401 && !retried) return callText(user, path, true);
+  if (res.status === 401 && !retried) return callText(user, path, true, prefix);
   if (!res.ok) await answer<never>(res);
   return res.text();
 }
 
 /** The body of a backend answer, or a BankError with the message and the per-field errors it gave. */
-async function answer<T>(res: Response): Promise<T> {
+export async function answer<T>(res: Response): Promise<T> {
   const text = await res.text();
   const body = text ? safeJson(text) : null;
   if (!res.ok) {
@@ -225,3 +225,7 @@ export function pickCustomer(list: BankMembership[]): BankMembership | null {
   if (!Array.isArray(list) || list.length === 0) return null;
   return list.find((m) => m.type === 'personal') ?? list[0];
 }
+
+/** Calls the DIRO payment platform (/api/v1/diro) with the signed-in payer's banking token. */
+export const diroCall = <T>(user: PayUser, path: string, init: RequestInit = {}) => call<T>(user, path, init, false, '/api/v1/diro');
+export const diroText = (user: PayUser, path: string) => callText(user, path, false, '/api/v1/diro');
