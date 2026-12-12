@@ -14,9 +14,22 @@
   "dependencies": {
     "@prysel/sso": "file:./vendor/prysel-sso",
     "@sveltejs/adapter-node": "^5.2.11",
-    "qrcode": "^1.5.4"
+    "@tetherto/wdk": "1.0.0-beta.24",
+    "@tetherto/wdk-wallet": "1.0.0-beta.28",
+    "@tetherto/wdk-wallet-btc": "1.0.0-beta.19",
+    "@tetherto/wdk-wallet-evm": "1.0.0-beta.29",
+    "@tetherto/wdk-wallet-solana": "1.0.0-beta.23",
+    "@tetherto/wdk-wallet-tron": "1.0.0-beta.21",
+    "buffer": "^6.0.3",
+    "events": "3.3.0",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "qrcode-generator": "^2.0.4",
+    "sodium-javascript": "^0.8.0",
+    "tronweb": "6.5.2"
   },
   "devDependencies": {
+    "@rollup/plugin-inject": "^5.1.0",
     "@sveltejs/kit": "^2.16.1",
     "@sveltejs/vite-plugin-svelte": "^4.0.4",
     "@types/node": "^22.10.7",

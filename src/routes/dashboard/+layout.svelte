@@ -22,6 +22,7 @@
     { href: '/dashboard/send', label: 'Send', icon: 'M5 12h14M13 6l6 6-6 6' },
     { href: '/dashboard/receive', label: 'Receive', icon: 'M19 12H5M11 6l-6 6 6 6' },
     { href: '/dashboard/card', label: 'Card', icon: 'M3 6h18v12H3zM3 10h18M7 15h4' },
+    { href: '/dashboard/wallet', label: 'Wallet', icon: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M16 13h2' },
     { href: '/dashboard/receipts', label: 'Invoices', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' },
     { href: '/dashboard/profile', label: 'Profile', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' }
   ];

@@ -65,9 +65,13 @@ The banking pages call the backend's banking API (`/api/v1/banking/...`) from th
 
 - **Sign-in link:** with the service key, the site exchanges the payer's auth.diraco.com id for a short-lived banking token (`POST /api/v1/diraco-pay/session`). The first time, the backend creates a plain customer user for that payer and remembers the link; a staff account is never used.
 - **Opening an account:** the payer fills in name, date of birth, country and main currency. The customer stays *being checked* until an officer verifies it in the admin banking console (sandbox KYC).
-- **Crypto:** USDC (Ethereum, Solana), BTC (Bitcoin), ETH (Ethereum). Receive addresses are made up for the sandbox; sends are checked for the address format, add a network fee and confirm at once. Exchange prices are sandbox prices.
+- **Crypto (banking sandbox):** USDC (Ethereum, Solana), BTC (Bitcoin), ETH (Ethereum) held in the Diraco account. Separate from the self-custodial wallet below. Receive addresses are made up for the sandbox; sends are checked for the address format, add a network fee and confirm at once. Exchange prices are sandbox prices.
 - **Business:** a payer can open a business account next to their personal one and switch between them. Business customers get paid with payment links and QR codes: the backend posts each payment (minus 1.5% for card, 1% for crypto) to the business account; customers pay on `/l/{code}`, which reads the link through the service key (`/api/v1/diraco-pay/links/...`). Sandbox only: no card details are asked for and no crypto moves.
 - Without `DIRACO_PAY_API_KEY` the banking pages say banking isn't connected; invoices still work.
+
+## Crypto wallet (self-custodial)
+
+**Dashboard → Wallet** is a real multi-chain wallet: Bitcoin, Ethereum, Polygon, Arbitrum, Solana and TRON with USDT, USDC, the native coins and any token you add. The keys are made and kept encrypted in the payer's browser (Tether's WDK in a Web Worker); nothing about them reaches DIRACO's servers. For now it runs only on test networks and on local test chains; mainnet is locked. Details, what was tested, dependencies and what's still missing: [WALLET.md](WALLET.md).
 
 ## Integrations (self-hosted, optional)
 

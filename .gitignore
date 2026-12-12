@@ -20,3 +20,7 @@ backend/**/cms-install.json
 
 # local screenshots of the app
 .screens/
+
+# local test chains for the wallet (chain data, keys of the local dev nodes)
+tools/wallet-devnet/.devnet/
+tools/wallet-devnet/node_modules

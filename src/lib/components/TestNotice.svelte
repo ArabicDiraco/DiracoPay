@@ -1,6 +1,6 @@
 <div class="notice" role="note">
   <div class="container">
-    <strong>Sandbox.</strong> Diraco Pay is not connected to a bank, card network, crypto network or payment provider yet. No real money or crypto moves.
+    <strong>Sandbox.</strong> Diraco Pay is not connected to a bank, card network or payment provider yet, and the crypto wallet runs on test networks only. No real money or crypto moves.
   </div>
 </div>
 
