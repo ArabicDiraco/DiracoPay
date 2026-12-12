@@ -35,6 +35,10 @@ export const diroAccount = {
     diroCall<DiroRequest>(u, `${acct(r)}/links?mode=${mode}`, json(input, randomUUID())),
   createRequest: (u: PayUser, r: string, mode: DiroMode, input: { amount: number; currency: string; description: string; payer: string; expiresInDays?: number }) =>
     diroCall<DiroRequest>(u, `${acct(r)}/requests?mode=${mode}`, json(input, randomUUID())),
+  /** The account's pay name (a reusable open-amount link at diro.../pay/{handle}), or null when it has none. */
+  handle: (u: PayUser, r: string, mode: DiroMode) => diroCall<{ handle: DiroRequest | null }>(u, `${acct(r)}/handle?mode=${mode}`),
+  setHandle: (u: PayUser, r: string, mode: DiroMode, handle: string) =>
+    diroCall<DiroRequest>(u, `${acct(r)}/handle?mode=${mode}`, { method: 'PUT', body: JSON.stringify({ handle }) }),
   cancelRequest: (u: PayUser, r: string, id: string) => diroCall<DiroRequest>(u, `${acct(r)}/requests/${enc(id)}/cancel`, json({})),
   keys: (u: PayUser, r: string) => diroCall<DiroApiKey[]>(u, `${acct(r)}/api-keys`),
   createKey: (u: PayUser, r: string, input: { name: string; mode: DiroMode; kind: 'secret' | 'publishable' }) =>
