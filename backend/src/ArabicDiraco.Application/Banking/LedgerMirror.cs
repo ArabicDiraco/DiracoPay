@@ -159,7 +159,8 @@ public sealed class BankLedgerMirror
             var postings = FormanceMapping.Postings(lines.Select(l => (FormanceMapping.Address(l.Account), l.AmountMinor, l.Currency)));
             var metadata = new Dictionary<string, string>
             {
-                ["diraco_id"] = tx.Id.ToString(), ["kind"] = tx.Kind, ["description"] = tx.Description.Length > 200 ? tx.Description[..200] : tx.Description
+                // Ids and kind only: descriptions can hold names, and personal data stays in DIRACO's database.
+                ["diraco_id"] = tx.Id.ToString(), ["kind"] = tx.Kind
             };
             if (tx.ReversalOfId is { } r) metadata["reversal_of"] = r.ToString();
             result = await _client.PostAsync(new FormanceTransaction(tx.Reference, DateTime.SpecifyKind(tx.PostedAtUtc, DateTimeKind.Utc), postings, metadata), ct);

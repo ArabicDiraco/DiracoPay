@@ -319,6 +319,7 @@ public class BankingProviderIntegrationTests : PlatformApiTestBase, IClassFixtur
         // Each copy carries DIRACO's reference and kind.
         var tx = _f.Formance.Transactions.Values.First(t => t.Metadata["kind"] == "link_payment");
         tx.Reference.Should().StartWith("TX-");
+        tx.Metadata.Keys.Should().BeEquivalentTo("diraco_id", "kind");
         tx.Postings.Should().OnlyContain(p => p.Source.StartsWith("diraco:") && p.Destination.StartsWith("diraco:"));
 
         // Someone changing the copy is found.

@@ -2,6 +2,8 @@
 
 Diraco Pay, meant for **pay.diraco.com**: the Diraco banking app (accounts, card, crypto wallets for USDC, BTC and ETH, send and receive, exchange) and the place to pay DIRACO invoices. SvelteKit, in the Arabic Diraco house style. Everything banking runs on the backend in `backend/`, **in the sandbox**: no real money or crypto moves.
 
+Platform documents: [ARCHITECTURE.md](ARCHITECTURE.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [SECURITY.md](SECURITY.md) · [COMPLIANCE_REQUIREMENTS.md](COMPLIANCE_REQUIREMENTS.md) · [ROADMAP.md](ROADMAP.md) · [open-source evaluation](docs/integrations/OSS_EVALUATION.md)
+
 ## Pages
 
 | Address | Page | File |
@@ -17,7 +19,7 @@ Diraco Pay, meant for **pay.diraco.com**: the Diraco banking app (accounts, card
 | `/dashboard/switch` | Personal / Business switch (POST); the choice is kept in a cookie and checked against the payer's memberships | `src/routes/dashboard/switch/` |
 | `/dashboard/business` | Open a business account (checked by the team first: KYB) | `src/routes/dashboard/business/` |
 | `/dashboard/get-paid` | Business: payment links (one payment) and QR codes (any number of payments); copy, share, print the QR, switch off | `src/routes/dashboard/get-paid/` |
-| `/dashboard/sales` | Business: totals, sales per day, every payment, filter per link | `src/routes/dashboard/sales/` |
+| `/dashboard/sales` | Business: totals, sales per day, every payment, filter per link; owners, admins and approvers refund card sales in full (refunded sales leave the totals) | `src/routes/dashboard/sales/` |
 | `/dashboard/team` | Business: people and roles (owner, admin, approver, initiator, viewer), second approval from an amount | `src/routes/dashboard/team/` |
 | `/l/{code}` | Public pay page of a payment link or QR code: the customer pays by test card or crypto and gets a receipt (sandbox) | `src/routes/l/[code]/` |
 | `/dashboard/accounts` | Accounts and wallets; open a money account (AED, EUR, USD, GBP) or a crypto wallet (USDC, BTC, ETH) | `src/routes/dashboard/accounts/` |
@@ -66,6 +68,15 @@ The banking pages call the backend's banking API (`/api/v1/banking/...`) from th
 - **Crypto:** USDC (Ethereum, Solana), BTC (Bitcoin), ETH (Ethereum). Receive addresses are made up for the sandbox; sends are checked for the address format, add a network fee and confirm at once. Exchange prices are sandbox prices.
 - **Business:** a payer can open a business account next to their personal one and switch between them. Business customers get paid with payment links and QR codes: the backend posts each payment (minus 1.5% for card, 1% for crypto) to the business account; customers pay on `/l/{code}`, which reads the link through the service key (`/api/v1/diraco-pay/links/...`). Sandbox only: no card details are asked for and no crypto moves.
 - Without `DIRACO_PAY_API_KEY` the banking pages say banking isn't connected; invoices still work.
+
+## Integrations (self-hosted, optional)
+
+| Service | What it does here | Switch |
+|---|---|---|
+| [Hyperswitch](https://github.com/juspay/hyperswitch) (Apache-2.0) | Card payments on payment links go through it (sandbox key and test processor only), with refunds and signed webhooks. A payment is booked only when Hyperswitch reports it succeeded | `Banking__Hyperswitch__*` on the backend |
+| [Formance Ledger](https://github.com/formancehq/ledger) v2 (MIT) | A second double-entry ledger: every transaction is copied there and the balances are compared | `Banking__Formance__*`, `docker compose --profile ledger` |
+
+Both run as separate services next to the backend; DIRACO's own ledger stays the book of record. Set-up in [DEPLOYMENT.md](DEPLOYMENT.md), why these and not Mojaloop, TigerBeetle, Fineract or Kill Bill in [docs/integrations/OSS_EVALUATION.md](docs/integrations/OSS_EVALUATION.md).
 
 ## Test mode (invoices)
 

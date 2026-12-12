@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Diraco Pay integrations (12 Dec 2026, sandbox)
+
+### Added
+- Self-hosted **Hyperswitch** for card payments on payment links (`Banking:Hyperswitch`): a payment is booked only when
+  Hyperswitch reports it succeeded; stable payment and refund ids, so retries never charge twice; sandbox keys only.
+- Full refunds of card sales (`POST /api/v1/banking/customers/{c}/sales/payments/{id}/refund`), owners, admins and
+  approvers; ledger reversal plus Hyperswitch refund. Refunded sales leave the sales totals.
+- Signed Hyperswitch webhooks (`POST /api/v1/diraco-pay/webhooks/hyperswitch`, HMAC-SHA512), kept once per event;
+  `GET /api/v1/banking/ops/provider-events`.
+- Self-hosted **Formance Ledger v2** as a second ledger (`Banking:Formance`): every transaction copied with its
+  reference, retried with back-off, balances compared at `GET /api/v1/banking/ops/ledger/mirror`.
+- Migration `20261212_01_banking_integrations`; tests: 7 unit, 4 integration (stand-ins with the services' API
+  behaviour), plus a run against the real services.
+
 ## Unreleased — banking (sandbox)
 
 ### Added
