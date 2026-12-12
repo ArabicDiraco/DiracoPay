@@ -1,10 +1,12 @@
 <script lang="ts">
-  import '$lib/bank.css';
   import { enhance } from '$app/forms';
   import type { ActionData, PageData } from './$types';
   import { amountText, ASSET_NAMES, dateTime, NETWORK_NAMES } from '$lib/bank';
 
-  /** Public pay page of a payment link or QR code: the customer pays the business by card or crypto (sandbox). */
+  /**
+   * Public checkout of a payment link or QR code: the customer pays the business by card or crypto (sandbox).
+   * Stands on its own, without the site's navbar and footer (see the root layout).
+   */
   export let data: PageData;
   export let form: ActionData;
 
@@ -24,6 +26,11 @@
   $: if (chosen && !chosen.networks.includes(network)) network = chosen.networks[0] ?? '';
   let busy = false;
   const closed: Record<string, string> = { paid: 'This link has already been paid.', cancelled: 'The business has switched this link off.', expired: 'This link has expired.' };
+  $: paidWith = receipt
+    ? receipt.method === 'card'
+      ? 'Paid with card'
+      : `Paid with ${receipt.cryptoAsset} on ${NETWORK_NAMES[receipt.cryptoNetwork ?? ''] ?? receipt.cryptoNetwork}`
+    : '';
 </script>
 
 <svelte:head>
@@ -31,131 +38,228 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="container wrap">
-  <section class="card rise">
-    <div class="biz">
-      <span class="mark" aria-hidden="true">{link.businessName.charAt(0).toUpperCase()}</span>
-      <div><p class="eyebrow">Pay</p><h1>{link.businessName}</h1></div>
-    </div>
+<div class="page">
+  <div class="sheet">
+    <header class="top">
+      <img class="logo" src="/brand/arabic-diraco-logo.svg" alt="Arabic Diraco" width="1218" height="320" />
+      {#if link.sandbox}<span class="test-pill">Test mode</span>{/if}
+    </header>
 
     {#if receipt}
-      <div class="done" role="status">
-        <span class="tick" aria-hidden="true">✓</span>
-        <h2>Payment sent</h2>
-        <p class="big">{amountText(receipt.amount, receipt.currency)} <small>{receipt.currency}</small></p>
-        <dl class="bk-kv">
-          <dt>For</dt><dd>{receipt.title}</dd>
-          <dt>Paid with</dt><dd>{receipt.method === 'card' ? 'Card' : `${amountText(receipt.cryptoAmount ?? '0', receipt.cryptoAsset ?? '')} ${receipt.cryptoAsset} on ${NETWORK_NAMES[receipt.cryptoNetwork ?? ''] ?? receipt.cryptoNetwork}`}</dd>
-          <dt>Reference</dt><dd>{receipt.reference}</dd>
-          {#if receipt.providerReference}<dt>{receipt.method === 'card' ? 'Authorisation' : 'Transaction'}</dt><dd class="mono">{receipt.providerReference}</dd>{/if}
-          <dt>Date</dt><dd>{dateTime(receipt.createdAtUtc)}</dd>
-        </dl>
-        <button type="button" class="btn btn--secondary" on:click={() => window.print()}>Print receipt</button>
+      <section class="done" role="status">
+        <span class="tick" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </span>
+        <h1>Payment successful</h1>
+        <p>Your payment to {receipt.businessName} has been received.</p>
+        <p class="ref">Reference {receipt.reference}</p>
+        <button type="button" class="pill no-print" on:click={() => window.print()}>Print receipt</button>
+      </section>
+
+      <div class="body">
+        <p class="muted">Paid: {dateTime(receipt.createdAtUtc)}<br />Paid by {receipt.payerName}</p>
+
+        <h2>Paid to</h2>
+        <p class="muted">{receipt.businessName}<br />{receipt.title}</p>
+
+        <h2>Payment method</h2>
+        <div class="box method-box">
+          <span>{paidWith}</span>
+          <span class="tag">{receipt.method === 'card' ? 'Card' : receipt.cryptoAsset}</span>
+        </div>
+        {#if receipt.providerReference}<p class="small muted">{receipt.method === 'card' ? 'Authorisation' : 'Transaction'}: <span class="mono">{receipt.providerReference}</span></p>{/if}
+
+        <div class="box summary">
+          <h2>Summary</h2>
+          <div class="row"><span>{receipt.title}</span><span>{amountText(receipt.amount, receipt.currency)} {receipt.currency}</span></div>
+          {#if receipt.method === 'crypto' && receipt.cryptoAmount}
+            <div class="row muted"><span>Paid in {receipt.cryptoAsset}</span><span>{amountText(receipt.cryptoAmount, receipt.cryptoAsset ?? '')} {receipt.cryptoAsset}</span></div>
+          {/if}
+          <div class="row total"><span>Total</span><span>{amountText(receipt.amount, receipt.currency)} {receipt.currency}</span></div>
+        </div>
       </div>
     {:else}
-      <div class="what">
-        <h2>{link.title}</h2>
-        {#if link.description}<p>{link.description}</p>{/if}
-        {#if link.amount}<p class="big">{amountText(link.amount, link.currency)} <small>{link.currency}</small></p>{/if}
-      </div>
+      <section class="band">
+        <h1>Checkout</h1>
+        <p class="crumbs"><span>{link.businessName}</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><b>{link.title}</b></p>
+      </section>
 
-      {#if !payable}
-        <p class="alert alert--error">{closed[link.status] ?? 'This link can’t be paid right now.'}</p>
-      {:else}
-        {#if form && 'message' in form && form.message}<p class="alert alert--error" role="alert">{form.message}</p>{/if}
-        <form method="POST" use:enhance={() => { busy = true; return async ({ update }) => { busy = false; await update({ reset: false }); }; }}>
-          <input type="hidden" name="key" value={data.key} />
-          <input type="hidden" name="method" value={method} />
-          {#if !link.amount}
-            <div class="field">
-              <label for="amount">Amount ({link.currency})</label>
-              <input id="amount" name="amount" class="input input--big" class:is-invalid={fields.amount} inputmode="decimal" required value={v.amount ?? ''} placeholder="0.00" />
-              {#if fields.amount}<span class="error">{fields.amount}</span>{/if}
-            </div>
-          {/if}
+      <div class="body">
+        <ol class="steps" aria-label="Steps">
+          <li class="on" aria-current="step"><span>1</span>Review and pay</li>
+          <li class="line" aria-hidden="true"></li>
+          <li><span>2</span>Receipt</li>
+        </ol>
 
-          {#if link.acceptCard && link.acceptCrypto}
-            <div class="bk-seg" role="tablist" aria-label="Pay with">
-              <button type="button" role="tab" aria-selected={method === 'card'} class:on={method === 'card'} on:click={() => (method = 'card')}>Card</button>
-              <button type="button" role="tab" aria-selected={method === 'crypto'} class:on={method === 'crypto'} on:click={() => (method = 'crypto')}>Crypto</button>
-            </div>
-          {/if}
+        <h2>Payment for</h2>
+        <p class="muted">{link.title}{#if link.description}<br />{link.description}{/if}</p>
+        {#if link.amount}<p class="amount">{amountText(link.amount, link.currency)} <small>{link.currency}</small></p>{/if}
 
-          {#if method === 'card'}
-            <div class="sandbox-card">
-              <b>Test card</b>
-              <span>Sandbox: no card details are asked for and nothing is charged. A test card payment is approved straight away.</span>
-            </div>
-          {:else}
-            <div class="field">
-              <span class="label" id="asset-label">Coin</span>
-              <div class="chips" role="radiogroup" aria-labelledby="asset-label">
-                {#each options as o}
-                  <label class="chip"><input type="radio" name="asset" value={o.asset} bind:group={asset} /><span>{o.asset}</span></label>
-                {/each}
-              </div>
-            </div>
-            {#if chosen && chosen.networks.length > 1}
+        {#if !payable}
+          <hr />
+          <p class="alert alert--error">{closed[link.status] ?? 'This link can’t be paid right now.'}</p>
+        {:else}
+          {#if form && 'message' in form && form.message}<p class="alert alert--error" role="alert">{form.message}</p>{/if}
+          <form method="POST" use:enhance={() => { busy = true; return async ({ update }) => { busy = false; await update({ reset: false }); }; }}>
+            <input type="hidden" name="key" value={data.key} />
+            {#if !link.amount}
               <div class="field">
-                <span class="label" id="net-label">Network</span>
-                <div class="chips" role="radiogroup" aria-labelledby="net-label">
-                  {#each chosen.networks as n}
-                    <label class="chip"><input type="radio" name="network" value={n} bind:group={network} /><span>{NETWORK_NAMES[n] ?? n}</span></label>
-                  {/each}
-                </div>
+                <label for="amount">Amount ({link.currency})</label>
+                <input id="amount" name="amount" class="input input--big" class:is-invalid={fields.amount} inputmode="decimal" required value={v.amount ?? ''} placeholder="0.00" />
+                {#if fields.amount}<span class="error">{fields.amount}</span>{/if}
               </div>
-            {:else}
-              <input type="hidden" name="network" value={network} />
             {/if}
-            {#if chosen?.amount}<p class="crypto-amt">≈ <b>{amountText(chosen.amount, chosen.asset)} {chosen.asset}</b> ({ASSET_NAMES[chosen.asset] ?? chosen.asset}) at today’s sandbox rate</p>{/if}
-          {/if}
 
-          <div class="field">
-            <label for="payerName">Your name</label>
-            <input id="payerName" name="payerName" class="input" class:is-invalid={fields.payerName} required minlength="2" maxlength="100" value={v.payerName ?? data.payer.name} autocomplete="name" />
-            {#if fields.payerName}<span class="error">{fields.payerName}</span>{/if}
-          </div>
-          <div class="field">
-            <label for="payerEmail">Email for the receipt <span class="opt">(optional)</span></label>
-            <input id="payerEmail" name="payerEmail" type="email" class="input" maxlength="200" value={v.payerEmail ?? data.payer.email} autocomplete="email" />
-          </div>
-          <button class="btn btn--block" disabled={busy}>{busy ? 'Paying…' : `Pay${link.amount ? ` ${amountText(link.amount, link.currency)} ${link.currency}` : ''}${method === 'crypto' && asset ? ` with ${asset}` : ''}`}</button>
-        </form>
-      {/if}
+            <hr />
+            <h2>Your details</h2>
+            <div class="field">
+              <label for="payerName">Name</label>
+              <input id="payerName" name="payerName" class="input" class:is-invalid={fields.payerName} required minlength="2" maxlength="100" value={v.payerName ?? data.payer.name} autocomplete="name" />
+              {#if fields.payerName}<span class="error">{fields.payerName}</span>{/if}
+            </div>
+            <div class="field">
+              <label for="payerEmail">Email for the receipt <span class="opt">(optional)</span></label>
+              <input id="payerEmail" name="payerEmail" type="email" class="input" maxlength="200" value={v.payerEmail ?? data.payer.email} autocomplete="email" />
+            </div>
+
+            <hr />
+            <h2 id="method-title">Select your payment method</h2>
+            <div class="methods" role="radiogroup" aria-labelledby="method-title">
+              {#if link.acceptCard}
+                <label class="m" class:sel={method === 'card'}>
+                  <input type="radio" name="method" value="card" bind:group={method} />
+                  <span class="m-text"><b>Debit/Credit card</b><small>Test card: no card details are asked for and nothing is charged.</small></span>
+                  <svg class="m-icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M3 10h18M7 15h3M13 15h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+                </label>
+              {/if}
+              {#if link.acceptCrypto && options.length}
+                <div class="m" class:sel={method === 'crypto'}>
+                  <label class="m-head">
+                    <input type="radio" name="method" value="crypto" bind:group={method} />
+                    <span class="m-text"><b>Crypto</b><small>{options.map((o) => o.asset).join(', ')}</small></span>
+                    <svg class="m-icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M10 8.5h3.2a1.75 1.75 0 010 3.5H10m0 0h3.6a1.75 1.75 0 010 3.5H10m0-7v7m1.5-8.5v1.5m0 7v1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+                  </label>
+                  {#if method === 'crypto'}
+                    <div class="m-more">
+                      <span class="label" id="asset-label">Coin</span>
+                      <div class="chips" role="radiogroup" aria-labelledby="asset-label">
+                        {#each options as o}
+                          <label class="chip"><input type="radio" name="asset" value={o.asset} bind:group={asset} /><span>{o.asset}</span></label>
+                        {/each}
+                      </div>
+                      {#if chosen && chosen.networks.length > 1}
+                        <span class="label" id="net-label">Network</span>
+                        <div class="chips" role="radiogroup" aria-labelledby="net-label">
+                          {#each chosen.networks as n}
+                            <label class="chip"><input type="radio" name="network" value={n} bind:group={network} /><span>{NETWORK_NAMES[n] ?? n}</span></label>
+                          {/each}
+                        </div>
+                      {:else}
+                        <input type="hidden" name="network" value={network} />
+                      {/if}
+                      {#if chosen?.amount}<p class="small muted">≈ <b>{amountText(chosen.amount, chosen.asset)} {chosen.asset}</b> ({ASSET_NAMES[chosen.asset] ?? chosen.asset}) at today’s sandbox rate</p>{/if}
+                    </div>
+                  {/if}
+                </div>
+              {/if}
+            </div>
+
+            <button class="pill pill--block" disabled={busy}>{busy ? 'Paying…' : `Pay${link.amount ? ` ${amountText(link.amount, link.currency)} ${link.currency}` : ''}`}</button>
+          </form>
+        {/if}
+      </div>
     {/if}
+  </div>
 
-    <p class="foot">Secured by Diraco Pay{link.sandbox ? ' · Sandbox: test payments only, no real money or crypto moves' : ''}</p>
-  </section>
+  <p class="foot">
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M8 10.5V8a4 4 0 018 0v2.5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+    Secured by Diraco Pay{link.sandbox ? ' · Test payments only, no real money or crypto moves' : ''}
+  </p>
 </div>
 
 <style>
-  .wrap { display: grid; justify-items: center; padding-block: 2.5rem 4rem; }
-  .card { display: grid; gap: 1.25rem; width: 100%; max-width: 30rem; padding: 2rem; border-radius: var(--radius-xl); background: #ffffff; border: 1px solid var(--ad-border); }
-  .biz { display: flex; align-items: center; gap: 0.875rem; }
-  .mark { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 14px; background: var(--ad-ink); color: #ffffff; font-family: var(--ad-heading-font); font-size: 1.25rem; font-weight: 700; }
-  .eyebrow { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ad-muted); }
-  h1 { margin: 0; font-size: 1.375rem; letter-spacing: -0.02em; }
-  .what { padding: 1.25rem; border-radius: var(--radius-lg); background: #ffffff; border: 1px solid var(--ad-border); }
-  .what h2 { margin: 0; font-size: 1.0625rem; }
-  .what p { margin: 0.375rem 0 0; color: var(--ad-muted); font-size: 0.9375rem; }
-  .big { margin: 0.75rem 0 0 !important; font-family: var(--ad-heading-font); font-size: 2.25rem !important; font-weight: 700; letter-spacing: -0.03em; color: var(--ad-ink) !important; font-variant-numeric: tabular-nums; }
-  .big small { font-size: 1rem; color: var(--ad-muted); }
-  form { display: grid; gap: 0.25rem; }
-  form .bk-seg { margin-bottom: 1rem; }
+  .page { min-height: 100vh; padding: 3rem 1rem 2rem; background: var(--ad-fill); }
+  .sheet { max-width: 34rem; margin: 0 auto; overflow: hidden; border-radius: 28px; background: #ffffff; border: 1px solid var(--ad-border); }
+
+  .top { position: relative; display: grid; place-items: center; padding: 1.75rem 1.5rem 1.5rem; }
+  .logo { width: auto; height: 2.5rem; }
+  .test-pill { position: absolute; right: 1.5rem; top: 50%; transform: translateY(-50%); padding: 0.25rem 0.625rem; border-radius: 999px; background: var(--ad-notice-bg); color: #5b4a2c; font-size: 0.75rem; font-weight: 600; }
+
+  .band { padding: 1.75rem 2rem 2rem; background: var(--ad-fill); }
+  .band h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.02em; }
+  .crumbs { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0 0; color: var(--ad-muted); }
+  .crumbs b { font-weight: 500; color: var(--ad-ink); }
+
+  .body { padding: 1.75rem 2rem 2rem; }
+  .body h2 { margin: 0 0 0.75rem; font-size: 1.25rem; letter-spacing: -0.01em; }
+  .muted { margin: 0 0 1.5rem; color: var(--ad-muted); line-height: 1.6; }
+  .small { font-size: 0.8125rem; }
+  hr { margin: 1.75rem 0; border: 0; border-top: 1px solid var(--ad-border); }
+
+  .steps { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 1.75rem; padding: 0; list-style: none; color: var(--ad-muted); font-size: 0.9375rem; }
+  .steps li { display: flex; align-items: center; gap: 0.625rem; white-space: nowrap; }
+  .steps li span { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: #b4b7be; color: #ffffff; font-size: 0.8125rem; font-weight: 600; }
+  .steps li.on { color: var(--ad-ink); font-weight: 500; }
+  .steps li.on span { background: var(--ad-ink); }
+  .steps .line { flex: 1; min-width: 1.5rem; height: 1px; background: var(--ad-border-strong); }
+
+  .amount { margin: -0.75rem 0 0; font-family: var(--ad-heading-font); font-size: 2.25rem; font-weight: 700; letter-spacing: -0.03em; color: var(--ad-ink); font-variant-numeric: tabular-nums; }
+  .amount small { font-size: 1rem; color: var(--ad-muted); }
   .input--big { font-size: 1.5rem; font-weight: 600; }
-  .sandbox-card { display: grid; gap: 0.25rem; margin-bottom: 1rem; padding: 0.875rem 1rem; border-radius: 12px; background: var(--ad-notice-bg); font-size: 0.8125rem; color: #5b4a2c; }
-  .sandbox-card b { color: #3f331e; font-size: 0.875rem; }
-  .crypto-amt { margin: 0 0 1rem; font-size: 0.875rem; color: var(--ad-muted); }
-  .crypto-amt b { color: var(--ad-ink); }
-  .done { display: grid; gap: 0.75rem; justify-items: center; text-align: center; }
-  .done h2 { margin: 0; }
-  .done .big { margin: 0 !important; }
-  .done .bk-kv { width: 100%; text-align: left; padding: 1rem; border-radius: var(--radius-lg); background: #ffffff; border: 1px solid var(--ad-border); }
-  .tick { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--ad-success-bg); color: #1d5737; font-size: 1.5rem; font-weight: 700; }
-  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; }
-  .foot { margin: 0; text-align: center; font-size: 0.75rem; color: var(--ad-muted); }
+  .opt { color: var(--ad-muted); font-weight: 400; }
+
+  .methods { overflow: hidden; margin-bottom: 1.25rem; border: 1px solid var(--ad-border-strong); border-radius: 22px; }
+  .m { display: flex; align-items: center; gap: 1rem; padding: 1.25rem 1.5rem; cursor: pointer; }
+  div.m { display: block; padding: 0; }
+  .m + .m { border-top: 1px solid var(--ad-border-strong); }
+  .m.sel { background: var(--ad-fill); }
+  .m-head { display: flex; align-items: center; gap: 1rem; padding: 1.25rem 1.5rem; cursor: pointer; }
+  .m input[type='radio'], .m-head input[type='radio'] { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--ad-ink); }
+  .m-text { display: grid; gap: 0.25rem; flex: 1; }
+  .m-text b { font-weight: 500; font-size: 1.0625rem; color: var(--ad-ink); }
+  .m-text small { color: var(--ad-muted); font-size: 0.8125rem; }
+  .m-icon { flex: none; color: var(--ad-muted); }
+  .m-more { display: grid; gap: 0.5rem; padding: 0 1.5rem 1.25rem 3.75rem; }
+  .m-more .label { font-size: 0.8125rem; font-weight: 600; color: var(--ad-ink); }
+  .m-more p { margin: 0.25rem 0 0; }
+
+  .pill { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: 0.75rem 1.75rem; border: 0; border-radius: 999px; background: var(--ad-ink); color: #ffffff; font: inherit; font-size: 1.0625rem; font-weight: 500; cursor: pointer; }
+  .pill:hover:not(:disabled) { background: #2a2e35; }
+  .pill:disabled { background: #d4d6db; cursor: not-allowed; }
+  .pill--block { width: 100%; }
+
+  .done { display: grid; justify-items: center; gap: 0.5rem; padding: 2.25rem 2rem 2.5rem; text-align: center; background: var(--ad-success-bg); }
+  .done h1 { margin: 0.5rem 0 0; font-size: 1.75rem; letter-spacing: -0.02em; }
+  .done p { margin: 0; color: var(--ad-text); }
+  .done .ref { margin: 0.375rem 0 0.75rem; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .tick { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--ad-success); color: #ffffff; }
+  .box { border: 1px solid var(--ad-border-strong); border-radius: 18px; }
+  .method-box { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; padding: 1.125rem 1.5rem; background: var(--ad-fill); }
+  .tag { padding: 0.25rem 0.625rem; border-radius: 8px; background: #ffffff; border: 1px solid var(--ad-border); font-size: 0.75rem; font-weight: 700; }
+  .summary { margin-top: 1.5rem; padding: 1.25rem 1.5rem; }
+  .summary h2 { margin-bottom: 0.5rem; }
+  .row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; margin: 0; font-variant-numeric: tabular-nums; }
+  .row.total { margin-top: 0.25rem; padding-top: 0.75rem; border-top: 1px solid var(--ad-border); font-weight: 700; color: var(--ad-ink); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+
+  .foot { max-width: 34rem; margin: 1.25rem auto 0; text-align: center; font-size: 0.75rem; color: var(--ad-muted); }
+  .foot svg { display: inline-block; margin-right: 0.25rem; vertical-align: -2px; }
+
   @media (max-width: 640px) {
-    .wrap { padding-block: 1rem 2rem; }
-    .card { padding: 1.25rem; border: 1px solid var(--ad-border); }
+    .page { padding: 0 0 1.5rem; background: #ffffff; }
+    .sheet { border: 0; border-radius: 0; }
+    .top { padding: 1.25rem 1.25rem 1rem; }
+    .logo { height: 2.125rem; }
+    .test-pill { right: 1.25rem; }
+    .band, .body, .done { padding-inline: 1.25rem; }
+    .steps { gap: 0.5rem; font-size: 0.875rem; }
+    .m, .m-head { padding: 1.125rem 1.125rem; }
+    .m-more { padding: 0 1.125rem 1.125rem 3.375rem; }
+    .foot { padding-inline: 1.25rem; }
+  }
+  @media print {
+    .page { background: #ffffff; padding: 0; }
+    .sheet { border: 0; }
+    .no-print, .foot { display: none; }
   }
 </style>
