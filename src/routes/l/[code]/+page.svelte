@@ -25,6 +25,8 @@
   let network = '';
   $: if (chosen && !chosen.networks.includes(network)) network = chosen.networks[0] ?? '';
   let busy = false;
+  let typed = '';
+  $: typedAmount = /^\d+([.,]\d{1,2})?$/.test(typed.trim()) ? Number(typed.trim().replace(',', '.')).toFixed(2) : '';
   const closed: Record<string, string> = { paid: 'This link has already been paid.', cancelled: 'The business has switched this link off.', expired: 'This link has expired.' };
   $: paidWith = receipt
     ? receipt.method === 'card'
@@ -41,12 +43,15 @@
 <div class="page">
   <div class="sheet">
     <header class="top">
-      <img class="logo" src="/brand/arabic-diraco-logo.svg" alt="Arabic Diraco" width="1218" height="320" />
-      {#if link.sandbox}<span class="test-pill">Test mode</span>{/if}
+      <div class="wrap top-in">
+        <img class="logo" src="/brand/arabic-diraco-logo.svg" alt="Arabic Diraco" width="1218" height="320" />
+        {#if link.sandbox}<span class="test-pill">Test mode</span>{/if}
+      </div>
     </header>
 
     {#if receipt}
       <section class="done" role="status">
+        <div class="wrap done-in">
         <span class="tick" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </span>
@@ -54,9 +59,12 @@
         <p>Your payment to {receipt.businessName} has been received.</p>
         <p class="ref">Reference {receipt.reference}</p>
         <button type="button" class="pill no-print" on:click={() => window.print()}>Print receipt</button>
+        </div>
       </section>
 
       <div class="body">
+       <div class="wrap cols">
+        <div class="main">
         <p class="muted">Paid: {dateTime(receipt.createdAtUtc)}<br />Paid by {receipt.payerName}</p>
 
         <h2>Paid to</h2>
@@ -68,7 +76,9 @@
           <span class="tag">{receipt.method === 'card' ? 'Card' : receipt.cryptoAsset}</span>
         </div>
         {#if receipt.providerReference}<p class="small muted">{receipt.method === 'card' ? 'Authorisation' : 'Transaction'}: <span class="mono">{receipt.providerReference}</span></p>{/if}
+        </div>
 
+        <aside class="side">
         <div class="box summary">
           <h2>Summary</h2>
           <div class="row"><span>{receipt.title}</span><span>{amountText(receipt.amount, receipt.currency)} {receipt.currency}</span></div>
@@ -77,23 +87,31 @@
           {/if}
           <div class="row total"><span>Total</span><span>{amountText(receipt.amount, receipt.currency)} {receipt.currency}</span></div>
         </div>
+        </aside>
+       </div>
       </div>
     {:else}
       <section class="band">
+       <div class="wrap">
         <h1>Checkout</h1>
         <p class="crumbs"><span>{link.businessName}</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><b>{link.title}</b></p>
+       </div>
       </section>
 
       <div class="body">
+       <div class="wrap cols">
+        <div class="main">
         <ol class="steps" aria-label="Steps">
           <li class="on" aria-current="step"><span>1</span>Review and pay</li>
           <li class="line" aria-hidden="true"></li>
           <li><span>2</span>Receipt</li>
         </ol>
 
-        <h2>Payment for</h2>
-        <p class="muted">{link.title}{#if link.description}<br />{link.description}{/if}</p>
-        {#if link.amount}<p class="amount">{amountText(link.amount, link.currency)} <small>{link.currency}</small></p>{/if}
+        <div class="narrow-only">
+          <h2>Payment for</h2>
+          <p class="muted">{link.title}{#if link.description}<br />{link.description}{/if}</p>
+          {#if link.amount}<p class="amount">{amountText(link.amount, link.currency)} <small>{link.currency}</small></p>{/if}
+        </div>
 
         {#if !payable}
           <hr />
@@ -105,7 +123,7 @@
             {#if !link.amount}
               <div class="field">
                 <label for="amount">Amount ({link.currency})</label>
-                <input id="amount" name="amount" class="input input--big" class:is-invalid={fields.amount} inputmode="decimal" required value={v.amount ?? ''} placeholder="0.00" />
+                <input id="amount" name="amount" class="input input--big" class:is-invalid={fields.amount} inputmode="decimal" required value={v.amount ?? ''} placeholder="0.00" on:input={(e) => (typed = e.currentTarget.value)} />
                 {#if fields.amount}<span class="error">{fields.amount}</span>{/if}
               </div>
             {/if}
@@ -167,6 +185,19 @@
             <button class="pill pill--block" disabled={busy}>{busy ? 'Paying…' : `Pay${link.amount ? ` ${amountText(link.amount, link.currency)} ${link.currency}` : ''}`}</button>
           </form>
         {/if}
+        </div>
+
+        <aside class="side wide-only" aria-label="Order summary">
+          <div class="box summary">
+            <h2>Order summary</h2>
+            <p class="muted biz">{link.businessName}</p>
+            <div class="row"><span>{link.title}</span><span>{#if link.amount}{amountText(link.amount, link.currency)} {link.currency}{:else}{typedAmount ? `${typedAmount} ${link.currency}` : 'You choose'}{/if}</span></div>
+            {#if link.description}<p class="small muted desc">{link.description}</p>{/if}
+            <div class="row total"><span>Total</span><span>{#if link.amount}{amountText(link.amount, link.currency)} {link.currency}{:else}{typedAmount ? `${typedAmount} ${link.currency}` : '—'}{/if}</span></div>
+          </div>
+          <p class="small muted side-note">Pay by {[link.acceptCard ? 'card' : '', link.acceptCrypto ? 'crypto' : ''].filter(Boolean).join(' or ')}. Your payment goes straight to {link.businessName}.</p>
+        </aside>
+       </div>
       </div>
     {/if}
   </div>
@@ -183,7 +214,8 @@
 
   .top { position: relative; display: grid; place-items: center; padding: 1.75rem 1.5rem 1.5rem; }
   .logo { width: auto; height: 2.5rem; }
-  .test-pill { position: absolute; right: 1.5rem; top: 50%; transform: translateY(-50%); padding: 0.25rem 0.625rem; border-radius: 999px; background: var(--ad-notice-bg); color: #5b4a2c; font-size: 0.75rem; font-weight: 600; }
+  .top-in { position: relative; display: grid; place-items: center; }
+  .test-pill { position: absolute; right: 0; top: 50%; transform: translateY(-50%); padding: 0.25rem 0.625rem; border-radius: 999px; background: var(--ad-notice-bg); color: #5b4a2c; font-size: 0.75rem; font-weight: 600; }
 
   .band { padding: 1.75rem 2rem 2rem; background: var(--ad-fill); }
   .band h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.02em; }
@@ -245,12 +277,40 @@
   .foot { max-width: 34rem; margin: 1.25rem auto 0; text-align: center; font-size: 0.75rem; color: var(--ad-muted); }
   .foot svg { display: inline-block; margin-right: 0.25rem; vertical-align: -2px; }
 
+  .wrap { width: 100%; }
+  .wide-only { display: none; }
+
+  /* Web layout: a full page with a top bar, full-width bands and two columns. */
+  @media (min-width: 960px) {
+    .page { padding: 0 0 2.5rem; background: #ffffff; }
+    .sheet { max-width: none; border: 0; border-radius: 0; overflow: visible; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 2rem; }
+    .top { display: block; padding: 0; border-bottom: 1px solid var(--ad-border); }
+    .top-in { position: relative; display: grid; place-items: center; padding-block: 1.25rem; }
+    .test-pill { right: 2rem; }
+    .band { padding: 2.5rem 0; }
+    .band h1 { font-size: 2.25rem; }
+    .done { display: block; padding: 3rem 0; }
+    .done-in { display: grid; justify-items: center; gap: 0.5rem; }
+    .done h1 { font-size: 2.25rem; }
+    .body { padding: 2.5rem 0 1rem; }
+    .cols { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 4rem; align-items: start; }
+    .side { position: sticky; top: 1.5rem; }
+    .side .summary { margin-top: 0; }
+    .wide-only { display: block; }
+    .narrow-only { display: none; }
+    .steps { max-width: 34rem; }
+    .foot { max-width: 1120px; }
+  }
+  .biz { margin-bottom: 0.75rem; }
+  .desc { margin: -0.25rem 0 0.5rem; }
+  .side-note { margin: 1rem 0 0; }
+
   @media (max-width: 640px) {
     .page { padding: 0 0 1.5rem; background: #ffffff; }
     .sheet { border: 0; border-radius: 0; }
     .top { padding: 1.25rem 1.25rem 1rem; }
     .logo { height: 2.125rem; }
-    .test-pill { right: 1.25rem; }
     .band, .body, .done { padding-inline: 1.25rem; }
     .steps { gap: 0.5rem; font-size: 0.875rem; }
     .m, .m-head { padding: 1.125rem 1.125rem; }
