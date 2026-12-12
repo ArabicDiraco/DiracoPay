@@ -268,11 +268,16 @@ public sealed record BankCryptoPriceDto(string Asset, IReadOnlyList<string> Netw
 
 /// <summary>What a payer sees of a payment link: never the account number or any other customer data.</summary>
 public sealed record BankPublicLinkDto(string Code, string Title, string? Description, string BusinessName, string? Amount, string Currency,
-    bool Reusable, bool AcceptCard, bool AcceptCrypto, string Status, IReadOnlyList<BankCryptoPriceDto> Crypto, bool Sandbox);
+    bool Reusable, bool AcceptCard, bool AcceptCrypto, string Status, IReadOnlyList<BankCryptoPriceDto> Crypto, bool Sandbox,
+    IReadOnlyList<BankLinkMethodDto>? Methods = null);
+
+/// <summary>A way to pay a link: <c>card</c>, <c>wero</c> or <c>crypto</c>, and who processes it (<c>stripe</c>, <c>mollie</c>,
+/// <c>hyperswitch</c>, <c>sandbox</c> or <c>diraco</c> for crypto). <c>Redirect</c>: the payer finishes on the provider's own page.</summary>
+public sealed record BankLinkMethodDto(string Id, string Provider, bool Redirect);
 
 public sealed class BankLinkPayInput
 {
-    /// <summary>card or crypto.</summary>
+    /// <summary>card, wero or crypto.</summary>
     public string? Method { get; set; }
     public string? PayerName { get; set; }
     public string? PayerEmail { get; set; }
@@ -286,7 +291,7 @@ public sealed class BankLinkPayInput
 
 public sealed record BankLinkReceiptDto(string Reference, string LinkCode, string Title, string BusinessName, string Amount, string Currency,
     string Method, string? CryptoAsset, string? CryptoAmount, string? CryptoNetwork, string? ProviderReference, string PayerName,
-    DateTime CreatedAtUtc, bool Sandbox);
+    DateTime CreatedAtUtc, bool Sandbox, string Status = "paid", string? CheckoutUrl = null, string? Provider = null);
 
 public sealed record BankProviderEventDto(Guid Id, string Provider, string EventId, string EventType, string? ObjectId, string? ObjectStatus,
     string Outcome, DateTime ReceivedAtUtc);

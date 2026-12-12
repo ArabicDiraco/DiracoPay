@@ -101,6 +101,10 @@ public static class CmsMigrator
         new("20261212_01_banking_integrations",
             "Diraco Pay integrations: link payments remember their payment provider (sandbox or the self-hosted Hyperswitch switch), its status and refunds; ledger transactions copied to the self-hosted Formance ledger; signed provider events kept once",
             db => BankingIntegrationStatements.Concat(SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "BankLedgerExports", "BankProviderEvents" })).ToList()),
+
+        new("20261212_02_banking_hosted_checkout",
+            "Diraco Pay hosted checkouts: payers of a payment link sent to Mollie or Stripe (card, Wero); booked on the business's account once the provider confirms",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "BankCheckouts" })),
     };
 
     public static readonly IReadOnlyList<string> BankingIntegrationStatements = new[]

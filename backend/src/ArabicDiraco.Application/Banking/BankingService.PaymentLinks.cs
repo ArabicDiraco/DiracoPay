@@ -145,7 +145,7 @@ public sealed partial class BankingService
                     link.AmountMinor is { } a ? await CryptoAmountAsync(a, link.Currency, asset, ct) : null));
         return new BankPublicLinkDto(link.Code, link.Title, link.Description, customer.DisplayName,
             link.AmountMinor is { } amount ? BankMoney.Format(amount, link.Currency) : null, link.Currency, link.Reusable,
-            link.AcceptCard, link.AcceptCrypto, PublicStatus(link, customer), crypto, _options.Mode == BankingOptions.SandboxMode);
+            link.AcceptCard, link.AcceptCrypto, PublicStatus(link, customer), crypto, _options.Mode == BankingOptions.SandboxMode, LinkMethodsFor(link));
     }
 
     /// <summary>
@@ -159,8 +159,13 @@ public sealed partial class BankingService
         if (key.Length is < 8 or > 100) throw CmsException.Invalid("Send an idempotency key (8 to 100 characters).", new { idempotencyKey = "Required." });
         var previous = await PreviousLinkPaymentAsync(code, key, ct);
         if (previous is not null) return previous;
+        // A payer already sent to Mollie or Stripe with this key: the same checkout again, never a second one.
+        if (await CheckoutByKeyAsync(code, key, ct) is { } started) return await SyncedCheckoutReceiptAsync(started, ct);
 
         var (probe, _) = await LinkForPayerAsync(code, false, ct);
+        var chosen = (input.Method ?? string.Empty).Trim().ToLowerInvariant();
+        if (chosen == LinkMethods.Wero || (chosen == LinkMethods.Card && HostedFor(LinkMethods.Card, probe.Currency) is not null))
+            return await StartCheckoutAsync(code, chosen, input, key, ct);
         var paymentId = await _ledger.AtomicAsync(async () =>
         {
             await _ledger.LockAsync(ct, probe.AccountId);
@@ -179,24 +184,10 @@ public sealed partial class BankingService
 
             var errors = new CmsValidationErrors();
             var method = (input.Method ?? string.Empty).Trim().ToLowerInvariant();
-            if (method is not ("card" or "crypto")) errors.AddOnce("method", "Choose card or crypto.");
+            if (method is not ("card" or "crypto")) errors.AddOnce("method", "Choose card, Wero or crypto.");
             else if (method == "card" && !link.AcceptCard) errors.AddOnce("method", "This link doesn't take cards.");
             else if (method == "crypto" && !link.AcceptCrypto) errors.AddOnce("method", "This link doesn't take crypto.");
-            var payerName = Text(input.PayerName, 2, 140, errors, "payerName", true);
-            var payerEmail = string.IsNullOrWhiteSpace(input.PayerEmail) ? null : input.PayerEmail.Trim().ToLowerInvariant();
-            if (payerEmail is not null && (payerEmail.Length > 254 || !EmailPattern().IsMatch(payerEmail))) errors.AddOnce("payerEmail", "Check the email address.");
-            var amount = link.AmountMinor;
-            if (amount is null)
-            {
-                amount = BankMoney.Parse(input.Amount, link.Currency, out var amountError);
-                if (amount is null || amount <= 0) { errors.AddOnce("amount", amountError ?? "Enter an amount above zero."); amount = null; }
-            }
-            if (amount is { } a0)
-            {
-                var rate = (await _fx.GetRateAsync(link.Currency, _options.ReportingCurrency, ct)).Rate;
-                if (BankMoney.Convert(a0, link.Currency, rate, _options.ReportingCurrency) > BankMoney.ToMinor(_options.SandboxFundingLimit, _options.ReportingCurrency))
-                    errors.AddOnce("amount", $"A sandbox payment can be worth at most {_options.SandboxFundingLimit:N0} {_options.ReportingCurrency}.");
-            }
+            var (payerName, payerEmail, amount) = await ValidatePayerAsync(link, input, errors, ct);
             string? asset = null, network = null, cryptoAmount = null;
             if (method == "crypto")
             {
@@ -207,9 +198,6 @@ public sealed partial class BankingService
             if (errors.Count > 0) throw CmsException.Invalid("Check the payment.", errors);
 
             if (method == "crypto") cryptoAmount = await CryptoAmountAsync(amount!.Value, link.Currency, asset!, ct);
-            var bps = method == "card" ? _options.LinkCardFeeBasisPoints : _options.LinkCryptoFeeBasisPoints;
-            var fee = (amount!.Value * bps + 5_000) / 10_000;
-
             // Card payments go through the self-hosted Hyperswitch switch when it is on. Its payment id is derived from the
             // link and the Pay site's key, so a retry (or a second attempt after a write conflict) finds the same payment
             // instead of charging again. Only a payment Hyperswitch reports as succeeded is posted to the ledger.
@@ -219,7 +207,7 @@ public sealed partial class BankingService
                 var switchId = HyperswitchWebhooks.StableId("dp_", $"link:{link.Id}:{key}");
                 try
                 {
-                    switched = await _hyperswitch!.CreateSandboxCardPaymentAsync(switchId, amount.Value, link.Currency,
+                    switched = await _hyperswitch!.CreateSandboxCardPaymentAsync(switchId, amount!.Value, link.Currency,
                         $"{link.Title} ({link.Code})", new Dictionary<string, string> { ["diraco_link"] = link.Code, ["diraco_key"] = key }, ct);
                 }
                 catch (HyperswitchException e)
@@ -235,40 +223,81 @@ public sealed partial class BankingService
                         ? $"The card was declined{(switched.ErrorMessage is { Length: > 0 } m ? $": {m}" : ".")}"
                         : $"The card payment isn't complete yet (status {switched.Status}). Nothing was booked; try again in a moment.");
             }
-            var payment = new BankLinkPayment
-            {
-                LinkId = link.Id, CustomerId = customer.Id, AccountId = account.Id, Reference = BankIdentifiers.Reference("LP"),
-                AmountMinor = amount.Value, FeeMinor = fee, Currency = link.Currency, Method = method, CryptoAsset = asset, CryptoAmount = cryptoAmount,
-                CryptoNetwork = network,
-                ProviderReference = switched?.PaymentId ?? (method == "crypto" ? BankCrypto.SandboxTxHash(network!) : BankIdentifiers.Reference("AUTH", 10)),
-                Provider = switched is null ? "sandbox" : "hyperswitch", ProviderStatus = switched?.Status ?? HyperswitchStatuses.Succeeded,
-                PayerName = payerName!, PayerEmail = payerEmail, IdempotencyKey = key
-            };
-            var settlement = await _ledger.SystemAccountAsync(BankSystemAccounts.Settlement, link.Currency, ct);
-            var lines = new List<BankPostingLine>
-            {
-                new(settlement, -amount.Value),
-                new(account, amount.Value - fee, $"{link.Title} · {payerName}")
-            };
-            if (fee > 0) lines.Add(new BankPostingLine(await _ledger.SystemAccountAsync(BankSystemAccounts.Fees, link.Currency, ct), fee));
-            var tx = await _ledger.Post(BankTransactionKinds.LinkPayment,
-                $"Payment link {link.Code}: {link.Title} ({method}, {(switched is null ? "sandbox" : "Hyperswitch sandbox")})",
-                $"link:{link.Id}:{key}", lines, null, ct);
-            payment.TransactionId = tx.Id;
-            _db.BankLinkPayments.Add(payment);
-            link.PaymentCount++;
-            link.PaidMinor += amount.Value;
-            if (!link.Reusable) link.Status = LinkStatuses.Paid;
-            link.UpdatedAtUtc = DateTime.UtcNow;
-            _engine.StagePosted(tx);
-            _engine.Notify(customer.Id, null, "link.paid", "Payment received",
-                $"{payerName} paid {BankMoney.Format(amount.Value, link.Currency)} {link.Currency} on \"{link.Title}\" by {method} (sandbox).", "/sales");
-            CmsAudit.Add(_db, _access.Context, "banking.link.paid", "bank-payment-link", link.Id.ToString(),
-                new { customer.Reference, link.Code, payment = payment.Reference, amount = BankMoney.Format(amount.Value, link.Currency), link.Currency, method });
+            var payment = await BookLinkPaymentAsync(link, customer, account, method, amount!.Value, payerName!, payerEmail, key,
+                switched is null ? "sandbox" : "hyperswitch",
+                switched?.PaymentId ?? (method == "crypto" ? BankCrypto.SandboxTxHash(network!) : BankIdentifiers.Reference("AUTH", 10)),
+                switched?.Status ?? HyperswitchStatuses.Succeeded, asset, network, cryptoAmount, ct);
             return payment.Id;
         }, ct);
         var saved = await _db.BankLinkPayments.AsNoTracking().FirstAsync(p => p.Id == paymentId, ct);
         return await ReceiptAsync(saved, ct);
+    }
+
+    /// <summary>The payer's name, email and the amount (the link's, or the one they typed), checked.</summary>
+    private async Task<(string? PayerName, string? PayerEmail, long? Amount)> ValidatePayerAsync(BankPaymentLink link, BankLinkPayInput input,
+        CmsValidationErrors errors, CancellationToken ct)
+    {
+        var payerName = Text(input.PayerName, 2, 140, errors, "payerName", true);
+        var payerEmail = string.IsNullOrWhiteSpace(input.PayerEmail) ? null : input.PayerEmail.Trim().ToLowerInvariant();
+        if (payerEmail is not null && (payerEmail.Length > 254 || !EmailPattern().IsMatch(payerEmail))) errors.AddOnce("payerEmail", "Check the email address.");
+        var amount = link.AmountMinor;
+        if (amount is null)
+        {
+            amount = BankMoney.Parse(input.Amount, link.Currency, out var amountError);
+            if (amount is null || amount <= 0) { errors.AddOnce("amount", amountError ?? "Enter an amount above zero."); amount = null; }
+        }
+        if (amount is { } a0)
+        {
+            var rate = (await _fx.GetRateAsync(link.Currency, _options.ReportingCurrency, ct)).Rate;
+            if (BankMoney.Convert(a0, link.Currency, rate, _options.ReportingCurrency) > BankMoney.ToMinor(_options.SandboxFundingLimit, _options.ReportingCurrency))
+                errors.AddOnce("amount", $"A sandbox payment can be worth at most {_options.SandboxFundingLimit:N0} {_options.ReportingCurrency}.");
+        }
+        return (payerName, payerEmail, amount);
+    }
+
+    /// <summary>
+    /// Books a payment on a link: the settlement account pays the amount, the business's account receives it minus the
+    /// acceptance fee, Diraco keeps the fee. Runs inside the ledger's atomic block, with the business account locked.
+    /// </summary>
+    private async Task<BankLinkPayment> BookLinkPaymentAsync(BankPaymentLink link, BankCustomer customer, BankAccount account, string method, long amount,
+        string payerName, string? payerEmail, string key, string provider, string providerReference, string providerStatus,
+        string? asset, string? network, string? cryptoAmount, CancellationToken ct)
+    {
+        var bps = method == LinkMethods.Crypto ? _options.LinkCryptoFeeBasisPoints : _options.LinkCardFeeBasisPoints;
+        var fee = (amount * bps + 5_000) / 10_000;
+        var payment = new BankLinkPayment
+        {
+            LinkId = link.Id, CustomerId = customer.Id, AccountId = account.Id, Reference = BankIdentifiers.Reference("LP"),
+            AmountMinor = amount, FeeMinor = fee, Currency = link.Currency, Method = method, CryptoAsset = asset, CryptoAmount = cryptoAmount,
+            CryptoNetwork = network, ProviderReference = providerReference, Provider = provider, ProviderStatus = providerStatus,
+            PayerName = payerName, PayerEmail = payerEmail, IdempotencyKey = key
+        };
+        var settlement = await _ledger.SystemAccountAsync(BankSystemAccounts.Settlement, link.Currency, ct);
+        var lines = new List<BankPostingLine>
+        {
+            new(settlement, -amount),
+            new(account, amount - fee, $"{link.Title} · {payerName}")
+        };
+        if (fee > 0) lines.Add(new BankPostingLine(await _ledger.SystemAccountAsync(BankSystemAccounts.Fees, link.Currency, ct), fee));
+        var via = provider switch
+        {
+            "sandbox" => "sandbox", "hyperswitch" => "Hyperswitch sandbox", HostedProviders.Mollie => "Mollie", HostedProviders.Stripe => "Stripe", _ => provider
+        };
+        var tx = await _ledger.Post(BankTransactionKinds.LinkPayment, $"Payment link {link.Code}: {link.Title} ({method}, {via})",
+            $"link:{link.Id}:{key}", lines, null, ct);
+        payment.TransactionId = tx.Id;
+        _db.BankLinkPayments.Add(payment);
+        link.PaymentCount++;
+        link.PaidMinor += amount;
+        if (!link.Reusable) link.Status = LinkStatuses.Paid;
+        link.UpdatedAtUtc = DateTime.UtcNow;
+        _engine.StagePosted(tx);
+        var how = method switch { LinkMethods.Wero => "Wero", LinkMethods.Crypto => "crypto", _ => "card" };
+        _engine.Notify(customer.Id, null, "link.paid", "Payment received",
+            $"{payerName} paid {BankMoney.Format(amount, link.Currency)} {link.Currency} on \"{link.Title}\" by {how} ({via}).", "/sales");
+        CmsAudit.Add(_db, _access.Context, "banking.link.paid", "bank-payment-link", link.Id.ToString(),
+            new { customer.Reference, link.Code, payment = payment.Reference, amount = BankMoney.Format(amount, link.Currency), link.Currency, method, provider });
+        return payment;
     }
 
     /// <summary>The receipt of a link payment, for the payer who made it (the Pay site asks with the payment's key).</summary>
@@ -286,7 +315,8 @@ public sealed partial class BankingService
         var link = await _db.BankPaymentLinks.AsNoTracking().FirstAsync(l => l.Id == p.LinkId, ct);
         var business = await _db.BankCustomers.AsNoTracking().Where(c => c.Id == p.CustomerId).Select(c => c.DisplayName).FirstAsync(ct);
         return new BankLinkReceiptDto(p.Reference, link.Code, link.Title, business, BankMoney.Format(p.AmountMinor, p.Currency), p.Currency, p.Method,
-            p.CryptoAsset, p.CryptoAmount, p.CryptoNetwork, p.ProviderReference, p.PayerName, p.CreatedAtUtc, _options.Mode == BankingOptions.SandboxMode);
+            p.CryptoAsset, p.CryptoAmount, p.CryptoNetwork, p.ProviderReference, p.PayerName, p.CreatedAtUtc, _options.Mode == BankingOptions.SandboxMode,
+            "paid", null, p.Provider);
     }
 
     private async Task<(BankPaymentLink Link, BankCustomer Customer)> LinkForPayerAsync(string code, bool track, CancellationToken ct)

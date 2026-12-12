@@ -153,6 +153,7 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<BankLinkPayment> BankLinkPayments => Set<BankLinkPayment>();
     public DbSet<BankLedgerExport> BankLedgerExports => Set<BankLedgerExport>();
     public DbSet<BankProviderEvent> BankProviderEvents => Set<BankProviderEvent>();
+    public DbSet<BankCheckout> BankCheckouts => Set<BankCheckout>();
     public DbSet<BankComplianceCase> BankComplianceCases => Set<BankComplianceCase>();
     public DbSet<BankNotification> BankNotifications => Set<BankNotification>();
 
@@ -1512,6 +1513,27 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(e => e.Status).HasMaxLength(10).IsRequired();
             b.Property(e => e.LastError).HasMaxLength(500);
             b.Property(e => e.RemoteId).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<BankCheckout>(b =>
+        {
+            b.HasIndex(c => c.IdempotencyKey).IsUnique();
+            b.HasIndex(c => c.Reference).IsUnique();
+            b.HasIndex(c => new { c.Provider, c.ProviderCheckoutId });
+            b.HasIndex(c => new { c.LinkId, c.Status });
+            b.HasOne<BankPaymentLink>().WithMany().HasForeignKey(c => c.LinkId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(c => c.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(c => c.Provider).HasMaxLength(20).IsRequired();
+            b.Property(c => c.Method).HasMaxLength(10).IsRequired();
+            b.Property(c => c.Reference).HasMaxLength(20).IsRequired();
+            b.Property(c => c.ProviderCheckoutId).HasMaxLength(100);
+            b.Property(c => c.ProviderPaymentId).HasMaxLength(100);
+            b.Property(c => c.CheckoutUrl).HasMaxLength(1000);
+            b.Property(c => c.Status).HasMaxLength(16).IsRequired();
+            b.Property(c => c.Currency).HasMaxLength(10).IsRequired();
+            b.Property(c => c.PayerName).HasMaxLength(140).IsRequired();
+            b.Property(c => c.PayerEmail).HasMaxLength(254);
+            b.Property(c => c.IdempotencyKey).HasMaxLength(100).IsRequired();
         });
 
         modelBuilder.Entity<BankProviderEvent>(b =>

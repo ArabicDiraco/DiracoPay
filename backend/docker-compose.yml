@@ -56,6 +56,14 @@ services:
       Banking__Hyperswitch__BaseUrl: "${HYPERSWITCH_URL:-http://host.docker.internal:8080}"
       Banking__Hyperswitch__ApiKey: "${HYPERSWITCH_API_KEY:-}"
       Banking__Hyperswitch__WebhookKey: "${HYPERSWITCH_WEBHOOK_KEY:-}"
+      # Card and Wero on Diraco Diro through Mollie / Stripe hosted pages (test keys only while banking is a sandbox).
+      Banking__Checkout__ReturnBaseUrl: "${DIRO_URL:-http://localhost:3006}"
+      Banking__Checkout__WebhookBaseUrl: "${API_PUBLIC_URL:-}"
+      Banking__Checkout__Mollie__Enabled: "${MOLLIE_ENABLED:-false}"
+      Banking__Checkout__Mollie__ApiKey: "${MOLLIE_API_KEY:-}"
+      Banking__Checkout__Stripe__Enabled: "${STRIPE_ENABLED:-false}"
+      Banking__Checkout__Stripe__SecretKey: "${STRIPE_SECRET_KEY:-}"
+      Banking__Checkout__Stripe__WebhookSecret: "${STRIPE_WEBHOOK_SECRET:-}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

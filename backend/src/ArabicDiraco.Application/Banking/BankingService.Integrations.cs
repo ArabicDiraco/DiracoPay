@@ -32,10 +32,13 @@ public sealed partial class BankingService
             await _ledger.LockAsync(ct, probe.AccountId);
             var payment = await _db.BankLinkPayments.FirstAsync(p => p.Id == paymentId, ct);
             if (payment.RefundedMinor > 0) throw CmsException.Conflict("ALREADY_REFUNDED", "This payment was already refunded.");
-            if (payment.Method != "card")
+            if (payment.Method == LinkMethods.Crypto)
                 throw CmsException.Conflict("REFUND_NOT_AVAILABLE", "Crypto payments can't be refunded here yet: send the crypto back from your wallet.");
             if (payment.Provider == "hyperswitch" && !UseHyperswitch)
                 throw CmsException.Conflict("REFUND_NOT_AVAILABLE", "The payment switch this payment went through isn't connected right now.");
+            var hosted = payment.Provider is HostedProviders.Mollie or HostedProviders.Stripe ? HostedClient(payment.Provider) : null;
+            if (payment.Provider is HostedProviders.Mollie or HostedProviders.Stripe && hosted is null)
+                throw CmsException.Conflict("REFUND_NOT_AVAILABLE", "The payment provider this payment went through isn't connected right now.");
 
             var account = await _db.BankAccounts.FirstAsync(a => a.Id == payment.AccountId, ct);
             var settlement = await _ledger.SystemAccountAsync(BankSystemAccounts.Settlement, payment.Currency, ct);
@@ -74,6 +77,27 @@ public sealed partial class BankingService
                     throw CmsException.Conflict("REFUND_FAILED", $"The refund didn't go through{(refund.ErrorMessage is { Length: > 0 } msg ? $": {msg}" : ".")}");
                 status = refund.Status;
                 providerRef = refund.RefundId;
+            }
+            else if (hosted is not null)
+            {
+                // Mollie or Stripe: last, so a refused refund rolls the ledger lines back. The idempotency key is derived
+                // from the payment, so a retry after a failed save gets the refund already made, not a second one.
+                HostedRefund refund;
+                try
+                {
+                    refund = await hosted.RefundAsync(payment.ProviderReference!, payment.AmountMinor, payment.Currency, $"diraco-refund-{payment.Id}", reason, ct);
+                }
+                catch (HostedCheckoutException e) when (e.Status is >= 400 and < 500)
+                {
+                    throw CmsException.Conflict("REFUND_FAILED", $"The refund didn't go through: {e.Message}");
+                }
+                catch (Exception e) when (e is HostedCheckoutException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+                {
+                    throw new CmsException(503, "PAYMENT_PROVIDER_UNAVAILABLE", "The payment provider can't be reached. Nothing was refunded; try again.");
+                }
+                if (refund.Status == "failed") throw CmsException.Conflict("REFUND_FAILED", "The refund didn't go through.");
+                status = refund.Status;
+                providerRef = refund.Id;
             }
             payment.RefundedMinor = payment.AmountMinor;
             payment.RefundReference = BankIdentifiers.Reference("RF");

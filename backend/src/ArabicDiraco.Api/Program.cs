@@ -73,6 +73,11 @@ try
             .Bind(builder.Configuration.GetSection(ArabicDiraco.Application.Banking.HyperswitchOptions.SectionName))
             .Validate(o => o.Problem(bankingMode) is null, "Banking:Hyperswitch settings can't be used: check Enabled, BaseUrl, ApiKey (sandbox key) and WebhookKey.")
             .ValidateOnStart();
+        // The same for Mollie and Stripe: test keys only while banking is a sandbox, and the addresses they need.
+        builder.Services.AddOptions<ArabicDiraco.Application.Banking.HostedCheckoutOptions>()
+            .Bind(builder.Configuration.GetSection(ArabicDiraco.Application.Banking.HostedCheckoutOptions.SectionName))
+            .Validate(o => o.Problem(bankingMode) is null, "Banking:Checkout settings can't be used: check ReturnBaseUrl, WebhookBaseUrl, the Mollie ApiKey (test_) and the Stripe SecretKey (sk_test_) and WebhookSecret.")
+            .ValidateOnStart();
     }
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddSingleton<IContentRealtimePublisher, SignalRContentRealtimePublisher>();

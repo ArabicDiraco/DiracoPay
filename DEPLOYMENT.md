@@ -12,7 +12,7 @@ Everything below sets up the **sandbox**. Going live needs the approvals in [`ba
 | Formance Ledger v2.4.19 and its PostgreSQL | optional (second ledger) | `ghcr.io/formancehq/ledger:v2.4.19`, MIT | 3068 |
 | Hyperswitch router, PostgreSQL, Redis, Superposition | optional (card payments) | Hyperswitch's own compose at tag `2026.12.11.0`, Apache-2.0 | 8080 |
 
-Only the Pay site and Diraco Diro (the checkout, repository ArabicDiraco/DiracoDiro) are public. The API is reached by those two sites; the webhook path `/api/v1/diraco-pay/webhooks/hyperswitch` is reached by Hyperswitch. Nothing else is published.
+Only the Pay site and Diraco Diro (the checkout, repository ArabicDiraco/DiracoDiro) are public. The API is reached by those two sites; the webhook paths `/api/v1/diraco-pay/webhooks/hyperswitch`, `/webhooks/mollie` and `/webhooks/stripe` are reached by Hyperswitch, Mollie and Stripe. Nothing else is published.
 
 ## 1. Site, API and database
 
@@ -83,12 +83,41 @@ The API refuses to start if Hyperswitch is on with a key that isn't `snd_` or `d
 
 **Webhooks:** set the merchant's webhook URL to `https://<api-host>/api/v1/diraco-pay/webhooks/hyperswitch`. Hyperswitch refuses webhook URLs whose address is a private or loopback IP, so local development can't receive live webhooks. Card payments don't need them: DIRACO books a payment from Hyperswitch's direct answer, and webhooks only update statuses afterwards. The webhook endpoint was tested with webhooks signed exactly as Hyperswitch signs them.
 
+## 3b. Mollie and Stripe: card and Wero on Diraco Diro (optional)
+
+Payers of a payment link can pay **by card** (Stripe, or Mollie) and **with Wero** (Mollie, or Stripe) on Mollie's or
+Stripe's own hosted page. Diro never sees card or bank details, and the provider keys stay in the API. Nothing is booked
+until the provider says the payment is paid; then the business's account is credited with the amount minus the card fee
+(1.5%), once, and the business sees it on Sales. Refunds on the Sales page go back through the same provider. Wero takes
+euros only, so it shows only on EUR links. With neither provider on, card payments stay simulated (or go through
+Hyperswitch) as before.
+
+| Setting (environment) | Meaning |
+| --- | --- |
+| `Banking__Checkout__ReturnBaseUrl` | Diro's public address; payers come back to `{it}/l/{code}/done` |
+| `Banking__Checkout__WebhookBaseUrl` | This API's public address (Mollie's webhook URL is sent with each payment) |
+| `Banking__Checkout__CardProvider` / `WeroProvider` | Who takes each method when both are on (default `stripe` / `mollie`) |
+| `Banking__Checkout__Mollie__Enabled`, `__ApiKey` | Mollie, with a `test_` key |
+| `Banking__Checkout__Stripe__Enabled`, `__SecretKey`, `__WebhookSecret` | Stripe, with an `sk_test_` key and the endpoint's `whsec_` secret |
+
+Keys come from the environment, never from a file in the repository. While banking runs in the sandbox the API refuses
+to start with a live key (`live_`, `sk_live_`): live payments need licensed partners and the founder's approval.
+
+- **Mollie:** in the Mollie dashboard switch on *Cards* and *Wero* (Wero is in beta at Mollie). No webhook to set up:
+  each payment carries `https://<api-host>/api/v1/diraco-pay/webhooks/mollie`, and DIRACO reads the status back from Mollie.
+- **Stripe:** in the Stripe dashboard switch on *Cards* and *Wero* (Settings → Payment methods), and add a webhook endpoint
+  `https://<api-host>/api/v1/diraco-pay/webhooks/stripe` for `checkout.session.completed`,
+  `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`.
+  Its signing secret is `Banking__Checkout__Stripe__WebhookSecret`.
+- The payer's return to Diro also reads the status from the provider, so a payment is booked even when a webhook is late.
+
 ## 4. Checks after deploying
 
 1. `GET /health` → `Healthy`.
 2. Open a business, verify it in the ops console, make a payment link and pay it by card on Diraco Diro (`{DIRO_URL}/l/{code}`). The receipt's provider reference starts with `dp_`, and `GET /payments/{id}` on Hyperswitch shows `succeeded`.
 3. Refund it on the Sales page. Hyperswitch shows the refund `succeeded`, and the business balance is back to where it was.
-4. `POST /api/v1/banking/ops/ledger/reconcile` → `balanced: true`. `GET /api/v1/banking/ops/ledger/mirror` → `matches: true`.
+4. With Mollie or Stripe on: pay a EUR link with Wero on Diro using the provider's test page. Diro waits, then shows the receipt; the business's EUR account has the amount minus 1.5%.
+5. `POST /api/v1/banking/ops/ledger/reconcile` → `balanced: true`. `GET /api/v1/banking/ops/ledger/mirror` → `matches: true`.
 
 ## Tests
 

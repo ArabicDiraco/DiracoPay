@@ -147,6 +147,7 @@ public interface IApplicationDbContext
     DbSet<BankLinkPayment> BankLinkPayments { get; }
     DbSet<BankLedgerExport> BankLedgerExports { get; }
     DbSet<BankProviderEvent> BankProviderEvents { get; }
+    DbSet<BankCheckout> BankCheckouts { get; }
     DbSet<BankComplianceCase> BankComplianceCases { get; }
     DbSet<BankNotification> BankNotifications { get; }
     DbSet<AuditChainEntry> AuditChainEntries { get; }

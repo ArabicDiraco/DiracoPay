@@ -370,6 +370,39 @@ public class BankLinkPayment : BaseEntity
 }
 
 /// <summary>
+/// A payer sent to a hosted checkout (Mollie or Stripe) for a payment link. Nothing is booked while it is open; when the
+/// provider confirms it, a <see cref="BankLinkPayment"/> is made and the business's account is credited. One row per
+/// payer attempt: the Diro site's idempotency key is unique, so a double click reopens the same checkout.
+/// </summary>
+public class BankCheckout : BaseEntity
+{
+    public Guid LinkId { get; set; }
+    public Guid CustomerId { get; set; }
+    public Guid AccountId { get; set; }
+    /// <summary>mollie or stripe.</summary>
+    public string Provider { get; set; } = "mollie";
+    /// <summary>card or wero.</summary>
+    public string Method { get; set; } = "card";
+    /// <summary>Shown to the payer, for example <c>CO-7K2M9Q4D</c>.</summary>
+    public string Reference { get; set; } = string.Empty;
+    /// <summary>The provider's checkout id (Mollie <c>tr_</c>, Stripe <c>cs_</c>).</summary>
+    public string? ProviderCheckoutId { get; set; }
+    /// <summary>The provider's payment id refunds use (Mollie <c>tr_</c>, Stripe <c>pi_</c>), once known.</summary>
+    public string? ProviderPaymentId { get; set; }
+    public string? CheckoutUrl { get; set; }
+    /// <summary>open, paid, failed, canceled or expired.</summary>
+    public string Status { get; set; } = "open";
+    public long AmountMinor { get; set; }
+    public string Currency { get; set; } = "EUR";
+    public string PayerName { get; set; } = string.Empty;
+    public string? PayerEmail { get; set; }
+    public string IdempotencyKey { get; set; } = string.Empty;
+    /// <summary>The booked link payment, once paid.</summary>
+    public Guid? PaymentId { get; set; }
+    public DateTime? CompletedAtUtc { get; set; }
+}
+
+/// <summary>
 /// One ledger transaction copied to the outside ledger (Formance). DIRACO's own ledger stays the book of record; the copy
 /// is checked against it. One row per transaction; a failed copy is retried.
 /// </summary>
