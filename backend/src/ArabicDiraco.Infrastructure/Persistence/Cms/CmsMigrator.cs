@@ -105,6 +105,20 @@ public static class CmsMigrator
         new("20261212_02_banking_hosted_checkout",
             "Diraco Pay hosted checkouts: payers of a payment link sent to Mollie or Stripe (card, Wero); booked on the business's account once the provider confirms",
             db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "BankCheckouts" })),
+
+        new("20261212_03_diro_payment_platform",
+            "DIRO payment platform: provider payments (Mollie, Stripe, Wero) with explicit states and their history, refunds, disputes, payment requests and links, merchant API keys, merchant-scoped webhooks with deliveries, an append-only memo ledger of what providers hold for merchants, settlements, provider switches, provider events and administrators' second factor",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "DiroPayments", "DiroPaymentTransitions", "DiroRefunds", "DiroDisputes", "DiroPaymentRequests", "DiroApiKeys", "DiroWebhookEndpoints", "DiroWebhookEvents", "DiroWebhookDeliveries", "DiroLedgerEntries", "DiroSettlements", "DiroProviderSettings", "DiroProviderEvents", "DiroAdminMfas" }).Concat(DiroLedgerGuards).ToList()),
+    };
+
+    /// <summary>The DIRO ledger and payment history are append-only: the database refuses UPDATE and DELETE on them (PostgreSQL).</summary>
+    public static readonly IReadOnlyList<string> DiroLedgerGuards = new[]
+    {
+        "CREATE OR REPLACE FUNCTION diro_append_only() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'DIRO ledger rows are append-only: book a reversing transaction instead' USING ERRCODE = 'P0001'; END $$;",
+        "DROP TRIGGER IF EXISTS diro_ledger_append_only ON \"DiroLedgerEntries\";",
+        "CREATE TRIGGER diro_ledger_append_only BEFORE UPDATE OR DELETE ON \"DiroLedgerEntries\" FOR EACH ROW EXECUTE FUNCTION diro_append_only();",
+        "DROP TRIGGER IF EXISTS diro_transitions_append_only ON \"DiroPaymentTransitions\";",
+        "CREATE TRIGGER diro_transitions_append_only BEFORE UPDATE OR DELETE ON \"DiroPaymentTransitions\" FOR EACH ROW EXECUTE FUNCTION diro_append_only();",
     };
 
     public static readonly IReadOnlyList<string> BankingIntegrationStatements = new[]

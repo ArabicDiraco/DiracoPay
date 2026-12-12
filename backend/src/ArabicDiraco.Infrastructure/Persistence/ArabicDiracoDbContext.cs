@@ -154,6 +154,20 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<BankLedgerExport> BankLedgerExports => Set<BankLedgerExport>();
     public DbSet<BankProviderEvent> BankProviderEvents => Set<BankProviderEvent>();
     public DbSet<BankCheckout> BankCheckouts => Set<BankCheckout>();
+    public DbSet<DiroPayment> DiroPayments => Set<DiroPayment>();
+    public DbSet<DiroPaymentTransition> DiroPaymentTransitions => Set<DiroPaymentTransition>();
+    public DbSet<DiroRefund> DiroRefunds => Set<DiroRefund>();
+    public DbSet<DiroDispute> DiroDisputes => Set<DiroDispute>();
+    public DbSet<DiroPaymentRequest> DiroPaymentRequests => Set<DiroPaymentRequest>();
+    public DbSet<DiroApiKey> DiroApiKeys => Set<DiroApiKey>();
+    public DbSet<DiroWebhookEndpoint> DiroWebhookEndpoints => Set<DiroWebhookEndpoint>();
+    public DbSet<DiroWebhookEvent> DiroWebhookEvents => Set<DiroWebhookEvent>();
+    public DbSet<DiroWebhookDelivery> DiroWebhookDeliveries => Set<DiroWebhookDelivery>();
+    public DbSet<DiroLedgerEntry> DiroLedgerEntries => Set<DiroLedgerEntry>();
+    public DbSet<DiroSettlement> DiroSettlements => Set<DiroSettlement>();
+    public DbSet<DiroProviderSetting> DiroProviderSettings => Set<DiroProviderSetting>();
+    public DbSet<DiroProviderEvent> DiroProviderEvents => Set<DiroProviderEvent>();
+    public DbSet<DiroAdminMfa> DiroAdminMfas => Set<DiroAdminMfa>();
     public DbSet<BankComplianceCase> BankComplianceCases => Set<BankComplianceCase>();
     public DbSet<BankNotification> BankNotifications => Set<BankNotification>();
 
@@ -1513,6 +1527,179 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(e => e.Status).HasMaxLength(10).IsRequired();
             b.Property(e => e.LastError).HasMaxLength(500);
             b.Property(e => e.RemoteId).HasMaxLength(40);
+        });
+
+        // ---------------- DIRO payment platform
+        modelBuilder.Entity<DiroPayment>(b =>
+        {
+            b.HasIndex(p => p.PublicId).IsUnique();
+            b.HasIndex(p => new { p.MerchantId, p.Mode, p.IdempotencyKey }).IsUnique();
+            b.HasIndex(p => new { p.MerchantId, p.Mode, p.CreatedAtUtc });
+            b.HasIndex(p => new { p.CustomerId, p.CreatedAtUtc });
+            b.HasIndex(p => new { p.Provider, p.ProviderPaymentId });
+            b.HasIndex(p => new { p.Provider, p.ProviderCheckoutId });
+            b.HasIndex(p => new { p.Status, p.ExpiresAtUtc });
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(p => p.MerchantId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(p => p.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(p => p.Version).IsConcurrencyToken();
+            b.Property(p => p.PublicId).HasMaxLength(40).IsRequired();
+            b.Property(p => p.Mode).HasMaxLength(4).IsRequired();
+            b.Property(p => p.Provider).HasMaxLength(20).IsRequired();
+            b.Property(p => p.Method).HasMaxLength(30);
+            b.Property(p => p.ProviderPaymentId).HasMaxLength(100);
+            b.Property(p => p.ProviderCheckoutId).HasMaxLength(100);
+            b.Property(p => p.Currency).HasMaxLength(3).IsRequired();
+            b.Property(p => p.Status).HasMaxLength(20).IsRequired();
+            b.Property(p => p.Reference).HasMaxLength(100);
+            b.Property(p => p.Description).HasMaxLength(255).IsRequired();
+            b.Property(p => p.MetadataJson).HasMaxLength(20_000);
+            b.Property(p => p.IdempotencyKey).HasMaxLength(100).IsRequired();
+            b.Property(p => p.RequestHash).HasMaxLength(64).IsRequired();
+            b.Property(p => p.CheckoutUrl).HasMaxLength(1000);
+            b.Property(p => p.ReturnUrl).HasMaxLength(1000);
+            b.Property(p => p.ProviderClientSecret).HasMaxLength(200);
+            b.Property(p => p.ClientSecretHash).HasMaxLength(64).IsRequired();
+            b.Property(p => p.Source).HasMaxLength(20).IsRequired();
+            b.Property(p => p.FailureCode).HasMaxLength(60);
+            b.Property(p => p.FailureMessage).HasMaxLength(500);
+        });
+        modelBuilder.Entity<DiroPaymentTransition>(b =>
+        {
+            b.HasIndex(t => new { t.PaymentId, t.CreatedAtUtc });
+            b.HasOne<DiroPayment>().WithMany().HasForeignKey(t => t.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(t => t.FromStatus).HasMaxLength(20).IsRequired();
+            b.Property(t => t.ToStatus).HasMaxLength(20).IsRequired();
+            b.Property(t => t.Source).HasMaxLength(20).IsRequired();
+            b.Property(t => t.ProviderStatus).HasMaxLength(40);
+            b.Property(t => t.Note).HasMaxLength(300);
+        });
+        modelBuilder.Entity<DiroRefund>(b =>
+        {
+            b.HasIndex(r => r.PublicId).IsUnique();
+            b.HasIndex(r => new { r.PaymentId, r.IdempotencyKey }).IsUnique();
+            b.HasOne<DiroPayment>().WithMany().HasForeignKey(r => r.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(r => r.PublicId).HasMaxLength(40).IsRequired();
+            b.Property(r => r.Mode).HasMaxLength(4).IsRequired();
+            b.Property(r => r.Currency).HasMaxLength(3).IsRequired();
+            b.Property(r => r.Status).HasMaxLength(16).IsRequired();
+            b.Property(r => r.Reason).HasMaxLength(200);
+            b.Property(r => r.ProviderRefundId).HasMaxLength(100);
+            b.Property(r => r.IdempotencyKey).HasMaxLength(120).IsRequired();
+            b.Property(r => r.FailureMessage).HasMaxLength(500);
+        });
+        modelBuilder.Entity<DiroDispute>(b =>
+        {
+            b.HasIndex(d => new { d.Provider, d.ProviderDisputeId }).IsUnique();
+            b.HasIndex(d => d.PaymentId);
+            b.HasOne<DiroPayment>().WithMany().HasForeignKey(d => d.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(d => d.Provider).HasMaxLength(20).IsRequired();
+            b.Property(d => d.ProviderDisputeId).HasMaxLength(100).IsRequired();
+            b.Property(d => d.Currency).HasMaxLength(3).IsRequired();
+            b.Property(d => d.Status).HasMaxLength(40).IsRequired();
+            b.Property(d => d.Reason).HasMaxLength(200);
+        });
+        modelBuilder.Entity<DiroPaymentRequest>(b =>
+        {
+            b.HasIndex(r => r.PublicId).IsUnique();
+            b.HasIndex(r => new { r.RequesterId, r.Mode, r.IdempotencyKey }).IsUnique();
+            b.HasIndex(r => new { r.PayerId, r.Status });
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(r => r.RequesterId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(r => r.PayerId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(r => r.PublicId).HasMaxLength(40).IsRequired();
+            b.Property(r => r.Kind).HasMaxLength(10).IsRequired();
+            b.Property(r => r.Title).HasMaxLength(80);
+            b.Property(r => r.Mode).HasMaxLength(4).IsRequired();
+            b.Property(r => r.PayerEmail).HasMaxLength(254);
+            b.Property(r => r.Currency).HasMaxLength(3).IsRequired();
+            b.Property(r => r.Description).HasMaxLength(255).IsRequired();
+            b.Property(r => r.Status).HasMaxLength(16).IsRequired();
+            b.Property(r => r.IdempotencyKey).HasMaxLength(100).IsRequired();
+        });
+        modelBuilder.Entity<DiroApiKey>(b =>
+        {
+            b.HasIndex(k => k.SecretHash).IsUnique();
+            b.HasIndex(k => k.MerchantId);
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(k => k.MerchantId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(k => k.Mode).HasMaxLength(4).IsRequired();
+            b.Property(k => k.Kind).HasMaxLength(12).IsRequired();
+            b.Property(k => k.Name).HasMaxLength(60).IsRequired();
+            b.Property(k => k.Prefix).HasMaxLength(30).IsRequired();
+            b.Property(k => k.SecretHash).HasMaxLength(64).IsRequired();
+        });
+        modelBuilder.Entity<DiroWebhookEndpoint>(b =>
+        {
+            b.HasIndex(e => new { e.MerchantId, e.Mode, e.Status });
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(e => e.MerchantId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(e => e.Mode).HasMaxLength(4).IsRequired();
+            b.Property(e => e.Url).HasMaxLength(500).IsRequired();
+            b.Property(e => e.Events).HasMaxLength(1000).IsRequired();
+            b.Property(e => e.SecretCipher).HasMaxLength(500).IsRequired();
+            b.Property(e => e.SecretPrefix).HasMaxLength(12).IsRequired();
+            b.Property(e => e.Status).HasMaxLength(10).IsRequired();
+            b.Property(e => e.Description).HasMaxLength(200);
+        });
+        modelBuilder.Entity<DiroWebhookEvent>(b =>
+        {
+            b.HasIndex(e => e.PublicId).IsUnique();
+            b.HasIndex(e => new { e.MerchantId, e.Mode, e.CreatedAtUtc });
+            b.Property(e => e.PublicId).HasMaxLength(40).IsRequired();
+            b.Property(e => e.Mode).HasMaxLength(4).IsRequired();
+            b.Property(e => e.Type).HasMaxLength(40).IsRequired();
+            b.Property(e => e.ObjectId).HasMaxLength(40);
+        });
+        modelBuilder.Entity<DiroWebhookDelivery>(b =>
+        {
+            b.HasIndex(d => new { d.Status, d.NextAttemptAtUtc });
+            b.HasIndex(d => d.EventId);
+            b.HasOne<DiroWebhookEvent>().WithMany().HasForeignKey(d => d.EventId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<DiroWebhookEndpoint>().WithMany().HasForeignKey(d => d.EndpointId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(d => d.Status).HasMaxLength(10).IsRequired();
+            b.Property(d => d.LastError).HasMaxLength(500);
+        });
+        modelBuilder.Entity<DiroLedgerEntry>(b =>
+        {
+            b.HasIndex(e => e.IdempotencyKey).IsUnique();
+            b.HasIndex(e => e.TransactionId);
+            b.HasIndex(e => new { e.Account, e.Currency });
+            b.HasIndex(e => e.PaymentId);
+            b.Property(e => e.Account).HasMaxLength(100).IsRequired();
+            b.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            b.Property(e => e.Kind).HasMaxLength(20).IsRequired();
+            b.Property(e => e.Mode).HasMaxLength(4).IsRequired();
+            b.Property(e => e.Description).HasMaxLength(300).IsRequired();
+            b.Property(e => e.IdempotencyKey).HasMaxLength(200).IsRequired();
+        });
+        modelBuilder.Entity<DiroSettlement>(b =>
+        {
+            b.HasIndex(s => new { s.Provider, s.ProviderSettlementId, s.MerchantId }).IsUnique();
+            b.HasOne<BankCustomer>().WithMany().HasForeignKey(s => s.MerchantId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(s => s.Mode).HasMaxLength(4).IsRequired();
+            b.Property(s => s.Provider).HasMaxLength(20).IsRequired();
+            b.Property(s => s.ProviderSettlementId).HasMaxLength(100).IsRequired();
+            b.Property(s => s.Currency).HasMaxLength(3).IsRequired();
+        });
+        modelBuilder.Entity<DiroProviderSetting>(b =>
+        {
+            b.HasIndex(s => new { s.Provider, s.Mode, s.Method }).IsUnique();
+            b.Property(s => s.Provider).HasMaxLength(20).IsRequired();
+            b.Property(s => s.Mode).HasMaxLength(4).IsRequired();
+            b.Property(s => s.Method).HasMaxLength(30);
+        });
+        modelBuilder.Entity<DiroProviderEvent>(b =>
+        {
+            b.HasIndex(e => new { e.Provider, e.EventId }).IsUnique();
+            b.HasIndex(e => e.CreatedAtUtc);
+            b.Property(e => e.Provider).HasMaxLength(20).IsRequired();
+            b.Property(e => e.EventId).HasMaxLength(100).IsRequired();
+            b.Property(e => e.Type).HasMaxLength(80).IsRequired();
+            b.Property(e => e.ObjectId).HasMaxLength(100);
+            b.Property(e => e.Outcome).HasMaxLength(20).IsRequired();
+            b.Property(e => e.Detail).HasMaxLength(500);
+        });
+        modelBuilder.Entity<DiroAdminMfa>(b =>
+        {
+            b.HasIndex(m => m.UserId).IsUnique();
+            b.Property(m => m.SecretCipher).HasMaxLength(500).IsRequired();
         });
 
         modelBuilder.Entity<BankCheckout>(b =>

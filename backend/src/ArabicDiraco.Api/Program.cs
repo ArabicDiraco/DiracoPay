@@ -80,6 +80,11 @@ try
             .ValidateOnStart();
     }
     builder.Services.AddInfrastructure(builder.Configuration);
+    // DIRO payment platform (engine, Mollie, Stripe, Wero route). Live mode stays off unless Diro:LiveApproved.
+    ArabicDiraco.Infrastructure.Diro.DiroRegistration.AddDiro(builder.Services, builder.Configuration,
+        requireEncryptionKey: !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"));
+    ArabicDiraco.Infrastructure.Diro.DiroWebhookSender.AllowPrivateTargets =
+        !builder.Environment.IsProduction() && builder.Configuration.GetValue<bool>("Diro:AllowPrivateWebhookTargets");
     builder.Services.AddSingleton<IContentRealtimePublisher, SignalRContentRealtimePublisher>();
 
     // 3. Configure JWT Authentication
@@ -212,6 +217,22 @@ try
                 QueueLimit = 0
             });
         });
+        // DIRO's merchant API: a budget per API key (by its hash), else per address. Provider webhooks and the Diro
+        // checkout's server calls use the same policy, partitioned by address.
+        options.AddPolicy("diro", context =>
+        {
+            var auth = context.Request.Headers.Authorization.ToString();
+            var key = auth.StartsWith("Bearer diro_", StringComparison.Ordinal)
+                ? "key:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(auth)))[..24]
+                : $"ip:{context.Connection.RemoteIpAddress}";
+            return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 600 * factor,
+                Window = window,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            });
+        });
         // Product websites resolve their host on page views they can't answer from their own cache: per address.
         options.AddPolicy("resolve", context =>
             RateLimitPartition.GetFixedWindowLimiter($"ip:{context.Connection.RemoteIpAddress}", _ => new FixedWindowRateLimiterOptions
@@ -258,6 +279,11 @@ try
     builder.Services.AddHostedService<PlatformEcosystemBackgroundWorker>();
     builder.Services.AddHostedService<OutboxProcessingWorker>();
     builder.Services.AddHostedService<WebhookDeliveryBackgroundWorker>();
+    if (builder.Configuration.GetValue("Diro:Workers", true))
+    {
+        builder.Services.AddHostedService<DiroWebhookWorker>();
+        builder.Services.AddHostedService<DiroExpiryWorker>();
+    }
     builder.Services.AddHostedService<CmsSchedulerWorker>();
     builder.Services.AddHostedService<AuditChainWorker>();
     builder.Services.AddHostedService<ProductDomainCheckWorker>();

@@ -148,6 +148,20 @@ public interface IApplicationDbContext
     DbSet<BankLedgerExport> BankLedgerExports { get; }
     DbSet<BankProviderEvent> BankProviderEvents { get; }
     DbSet<BankCheckout> BankCheckouts { get; }
+    DbSet<DiroPayment> DiroPayments { get; }
+    DbSet<DiroPaymentTransition> DiroPaymentTransitions { get; }
+    DbSet<DiroRefund> DiroRefunds { get; }
+    DbSet<DiroDispute> DiroDisputes { get; }
+    DbSet<DiroPaymentRequest> DiroPaymentRequests { get; }
+    DbSet<DiroApiKey> DiroApiKeys { get; }
+    DbSet<DiroWebhookEndpoint> DiroWebhookEndpoints { get; }
+    DbSet<DiroWebhookEvent> DiroWebhookEvents { get; }
+    DbSet<DiroWebhookDelivery> DiroWebhookDeliveries { get; }
+    DbSet<DiroLedgerEntry> DiroLedgerEntries { get; }
+    DbSet<DiroSettlement> DiroSettlements { get; }
+    DbSet<DiroProviderSetting> DiroProviderSettings { get; }
+    DbSet<DiroProviderEvent> DiroProviderEvents { get; }
+    DbSet<DiroAdminMfa> DiroAdminMfas { get; }
     DbSet<BankComplianceCase> BankComplianceCases { get; }
     DbSet<BankNotification> BankNotifications { get; }
     DbSet<AuditChainEntry> AuditChainEntries { get; }
