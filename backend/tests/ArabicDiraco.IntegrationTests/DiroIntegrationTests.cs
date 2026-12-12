@@ -779,36 +779,33 @@ public class DiroIntegrationTests : PlatformApiTestBase, IClassFixture<DiroWebAp
         (await csv.Content.ReadAsStringAsync()).Should().StartWith("id,");
     }
     [Fact]
-    public async Task A_pay_name_is_a_reusable_open_link_anyone_can_pay_and_is_unique()
+    public async Task A_personal_pay_link_has_a_secret_token_that_can_be_replaced_and_anyone_with_it_can_pay()
     {
         var (owner, reference, _, _) = await Merchant("Handle BV");
-        (await Get(owner, $"/api/v1/diro/accounts/{reference}/handle?mode=test")).Json["handle"].Should().BeNull();
-        var bad = await Call(owner.PutAsJsonAsync($"/api/v1/diro/accounts/{reference}/handle?mode=test", new { handle = "-x" }));
-        bad.Status.Should().Be(HttpStatusCode.BadRequest);
-        (await Call(owner.PutAsJsonAsync($"/api/v1/diro/accounts/{reference}/handle?mode=test", new { handle = "admin" }))).Status
-            .Should().Be(HttpStatusCode.BadRequest, "reserved names can't be taken");
+        (await Get(owner, $"/api/v1/diro/accounts/{reference}/pay-link?mode=test")).Json["payLink"].Should().BeNull();
 
-        var set = await Call(owner.PutAsJsonAsync($"/api/v1/diro/accounts/{reference}/handle?mode=test", new { handle = "@Handle-Shop" }));
-        set.Status.Should().Be(HttpStatusCode.OK, set.Json?.ToJsonString());
-        set.Json!["handle"]!.GetValue<string>().Should().Be("handle-shop");
-        set.Json["payUrl"]!.GetValue<string>().Should().Be("https://diro.test/pay/handle-shop");
-        set.Json["openAmount"]!.GetValue<bool>().Should().BeTrue();
-        set.Json["reusable"]!.GetValue<bool>().Should().BeTrue();
-        var linkId = set.Json["id"]!.GetValue<string>();
+        var made = await Call(owner.PostAsJsonAsync($"/api/v1/diro/accounts/{reference}/pay-link?mode=test", new { }));
+        made.Status.Should().Be(HttpStatusCode.OK, made.Json?.ToJsonString());
+        var token = made.Json!["payToken"]!.GetValue<string>();
+        token.Should().MatchRegex("^[0-9a-z]{20}$");
+        made.Json["payUrl"]!.GetValue<string>().Should().Be($"https://diro.test/t/{token}");
+        made.Json["openAmount"]!.GetValue<bool>().Should().BeTrue();
+        made.Json["reusable"]!.GetValue<bool>().Should().BeTrue();
+        var linkId = made.Json["id"]!.GetValue<string>();
+        (await Get(owner, $"/api/v1/diro/accounts/{reference}/pay-link?mode=test")).Json["payLink"]!["payToken"]!.GetValue<string>().Should().Be(token);
 
-        var renamed = await Call(owner.PutAsJsonAsync($"/api/v1/diro/accounts/{reference}/handle?mode=test", new { handle = "handle-shop-2" }));
-        renamed.Json!["id"]!.GetValue<string>().Should().Be(linkId, "a new name renames the same link");
-        (await Call(Checkout().GetAsync("/api/v1/diro/checkout/handles/handle-shop"))).Status.Should().Be(HttpStatusCode.NotFound, "the old name stops working");
+        var renewed = await Call(owner.PostAsJsonAsync($"/api/v1/diro/accounts/{reference}/pay-link?mode=test", new { }));
+        renewed.Json!["id"]!.GetValue<string>().Should().Be(linkId, "a new token is given to the same link");
+        var newToken = renewed.Json["payToken"]!.GetValue<string>();
+        newToken.Should().NotBe(token);
+        (await Call(Checkout().GetAsync($"/api/v1/diro/checkout/pay-links/{token}"))).Status.Should().Be(HttpStatusCode.NotFound, "the old address stops working");
+        (await Call(Checkout().GetAsync("/api/v1/diro/checkout/pay-links/handle-bv"))).Status.Should().Be(HttpStatusCode.NotFound, "names are not addresses");
 
-        var (other, otherRef, _, _) = await Merchant("Other Handle BV");
-        (await Call(other.PutAsJsonAsync($"/api/v1/diro/accounts/{otherRef}/handle?mode=test", new { handle = "handle-shop-2" }))).Status
-            .Should().Be(HttpStatusCode.Conflict, "a name belongs to one account");
-
-        var view = await Call(Checkout().GetAsync("/api/v1/diro/checkout/handles/HANDLE-SHOP-2"));
+        var view = await Call(Checkout().GetAsync($"/api/v1/diro/checkout/pay-links/{newToken}"));
         view.Status.Should().Be(HttpStatusCode.OK, view.Json?.ToJsonString());
         view.Json!["request"]!["id"]!.GetValue<string>().Should().Be(linkId);
         view.Json["request"]!["requesterName"]!.GetValue<string>().Should().Be("Handle BV");
-        (await Call(Factory.CreateClient().GetAsync("/api/v1/diro/checkout/handles/handle-shop-2"))).Status.Should().Be(HttpStatusCode.Unauthorized);
+        (await Call(Factory.CreateClient().GetAsync($"/api/v1/diro/checkout/pay-links/{newToken}"))).Status.Should().Be(HttpStatusCode.Unauthorized);
 
         (await Call(Checkout().PostAsJsonAsync($"/api/v1/diro/checkout/requests/{linkId}/pay", new { method = "ideal", idempotencyKey = Key() })))
             .Status.Should().Be(HttpStatusCode.BadRequest, "an open amount needs an amount");
@@ -826,6 +823,6 @@ public class DiroIntegrationTests : PlatformApiTestBase, IClassFixture<DiroWebAp
         var paid = (await Call(Checkout().GetAsync($"/api/v1/diro/checkout/payments/{paymentId}"))).Json!;
         paid["status"]!.GetValue<string>().Should().Be("paid");
         paid["amount"]!.GetValue<long>().Should().Be(14500);
-        (await Call(Checkout().GetAsync("/api/v1/diro/checkout/handles/handle-shop-2"))).Json!["request"]!["status"]!.GetValue<string>().Should().Be("open");
+        (await Call(Checkout().GetAsync($"/api/v1/diro/checkout/pay-links/{newToken}"))).Json!["request"]!["status"]!.GetValue<string>().Should().Be("open");
     }
 }

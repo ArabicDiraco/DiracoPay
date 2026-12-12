@@ -205,21 +205,27 @@
           {#if data.qrSvg}<div class="qr" aria-label="QR code for the link">{@html data.qrSvg}</div>{:else}<a class="btn btn--secondary btn--sm" href={href({ show: shown.id })}>Show QR code</a>{/if}
         </section>
       {/if}
-      <section class="bk-panel payname"><h2>Your pay name</h2>
-        {#if data.payName}
-          <p class="muted">People pay you at this address, or by scanning its QR code. They choose the amount.</p>
-          <div class="bk-address"><code>{data.payName.payUrl}</code><button type="button" class="btn btn--secondary btn--sm" on:click={() => copy(data.payName?.payUrl ?? '')}>{copied === data.payName.payUrl ? 'Copied' : 'Copy'}</button></div>
-          <p class="links"><a class="link" href="{data.diroUrl}/receive?h={encodeURIComponent(data.payName.handle ?? '')}" target="_blank" rel="noreferrer">Open in DIRO</a> · <a class="link" href={href({ show: data.payName.id })}>Show QR code</a></p>
+      <section class="bk-panel paylink"><h2>Your pay link</h2>
+        {#if data.payLink}
+          {@const pl = data.payLink}
+          <p class="muted">Anyone with this link or its QR code can pay you; they choose the amount. The address has a secret code, so nobody can guess it.</p>
+          <div class="bk-address"><code>{pl.payUrl}</code><button type="button" class="btn btn--secondary btn--sm" on:click={() => copy(pl.payUrl)}>{copied === pl.payUrl ? 'Copied' : 'Copy'}</button></div>
+          <p class="links"><a class="link" href="{data.diroUrl}/receive?t={encodeURIComponent(pl.payToken ?? '')}" target="_blank" rel="noreferrer">Open in DIRO</a> · <a class="link" href={href({ show: pl.id })}>Show QR code</a></p>
+          {#if data.isAdmin}
+            <form method="POST" action="?/payLink" use:enhance class="inline-f" on:submit={confirmed('Make a new address? The current link and QR code stop working at once.')}>
+              <input type="hidden" name="mode" value={m} /><input type="hidden" name="renew" value="1" />
+              <button class="link">Make a new address</button>
+            </form>
+          {/if}
         {:else}
-          <p class="muted">Pick a short name, like erickson. People can then pay you at {data.diroUrl.replace(/^https?:\/\//, '')}/pay/<i>name</i> or with its QR code, and choose the amount.</p>
+          <p class="muted">One link and QR code to get paid by anyone, any amount. The address has a secret code, so only people you give it to can find it.</p>
+          {#if data.isAdmin}
+            <form method="POST" action="?/payLink" use:enhance>
+              <input type="hidden" name="mode" value={m} />
+              <button class="btn">Make my pay link</button>
+            </form>
+          {:else}<p class="muted">An owner or admin of this account can make it.</p>{/if}
         {/if}
-        {#if data.isAdmin}
-          <form method="POST" action="?/payName" use:enhance class="inline-name">
-            <input type="hidden" name="mode" value={m} />
-            <input class="input" name="handle" required minlength="3" maxlength="31" placeholder="Pay name" aria-label="Pay name" autocapitalize="none" spellcheck="false" value={data.payName?.handle ?? ''} />
-            <button class="btn">{data.payName ? 'Change name' : 'Pick name'}</button>
-          </form>
-        {:else if !data.payName}<p class="muted">An owner or admin of this account can pick it.</p>{/if}
       </section>
       {#if canCreate}
         <div class="bk-grid2">
@@ -335,9 +341,7 @@
   .acts { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; align-items: center; }
   .inline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
   .inline-f { display: inline; }
-  .payname .links { margin: 0.75rem 0 0; }
-  .inline-name { display: flex; gap: 0.5rem; margin-top: 1rem; max-width: 26rem; }
-  .inline-name .input { flex: 1; min-width: 0; }
+  .paylink .links { margin: 0.75rem 0 0.5rem; }
   .input.sm { max-width: 13rem; }
   .filters, .row-form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
   .filters .input:first-of-type { flex: 1 1 14rem; }

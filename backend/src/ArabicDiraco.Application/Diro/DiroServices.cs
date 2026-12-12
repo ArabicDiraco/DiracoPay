@@ -336,28 +336,23 @@ public sealed class DiroRequestService
         var payment = r.PaymentId is { } payId ? await _db.DiroPayments.AsNoTracking().Where(p => p.Id == payId).Select(p => p.PublicId).FirstOrDefaultAsync(ct) : null;
         return new DiroPaymentRequestDto(r.PublicId, r.Mode, PublicStatus(r), r.AmountMinor, r.Currency, r.OpenAmount ? "Open amount" : $"{DiroMoney.Major(r.AmountMinor)} {r.Currency}",
             r.Title ?? r.Description, requester.Reference, requester.DisplayName, payer, r.PayerEmail, r.ExpiresAtUtc, payment, r.CreatedAtUtc,
-            r.Handle is { } h ? $"{_engine.Options.CheckoutBaseUrl.TrimEnd('/')}/pay/{h}" : $"{_engine.Options.CheckoutBaseUrl.TrimEnd('/')}/r/{r.PublicId}",
+            r.Handle is { } h ? $"{_engine.Options.CheckoutBaseUrl.TrimEnd('/')}/t/{h}" : $"{_engine.Options.CheckoutBaseUrl.TrimEnd('/')}/r/{r.PublicId}",
             r.Kind, r.Title, r.OpenAmount, r.Reusable, r.PaymentCount, r.Kind == "request" ? null : r.Description, r.Handle);
     }
 
-    // ---------------------------------------------------------------- Pay names (diro.../pay/{handle})
+    // ---------------------------------------------------------------- Personal pay links (diro.../t/{token})
 
-    private static readonly System.Text.RegularExpressions.Regex HandleShape = new("^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-    private static readonly HashSet<string> ReservedHandles = new(StringComparer.Ordinal)
-    {
-        "admin", "api", "app", "pay", "receive", "send", "diro", "diraco", "help", "support", "login", "signin", "signup", "account", "accounts",
-        "developers", "docs", "settings", "security", "billing", "status", "mollie", "stripe", "wero", "ideal", "bank", "official", "team", "staff"
-    };
+    private static readonly System.Text.RegularExpressions.Regex TokenShape = new("^[0-9a-z]{20}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    /// <summary>Lower-cases and checks a pay name: 3 to 30 letters, digits or dashes, not starting or ending with a dash, not reserved.</summary>
-    public static string? NormalizeHandle(string? raw)
+    /// <summary>A pay-link token as it must look: 20 random lower-case letters and digits (about 103 bits), so nobody can guess one.</summary>
+    public static string? NormalizePayToken(string? raw)
     {
-        var h = (raw ?? "").Trim().TrimStart('@').ToLowerInvariant();
-        return HandleShape.IsMatch(h) && !h.Contains("--", StringComparison.Ordinal) && !ReservedHandles.Contains(h) ? h : null;
+        var t = (raw ?? "").Trim();
+        return TokenShape.IsMatch(t) ? t : null;
     }
 
-    /// <summary>The account's pay name in this mode, if it has one.</summary>
-    public async Task<DiroPaymentRequestDto?> HandleAsync(Guid customerId, string mode, CancellationToken ct)
+    /// <summary>The account's personal pay link in this mode, if it has one.</summary>
+    public async Task<DiroPaymentRequestDto?> PayLinkAsync(Guid customerId, string mode, CancellationToken ct)
     {
         var r = await _db.DiroPaymentRequests.AsNoTracking()
             .FirstOrDefaultAsync(x => x.RequesterId == customerId && x.Mode == mode && x.Handle != null && x.Status == "open", ct);
@@ -365,16 +360,13 @@ public sealed class DiroRequestService
     }
 
     /// <summary>
-    /// Sets the account's pay name: a reusable open-amount link "Pay {name}" anyone can pay at diro.../pay/{handle}.
-    /// Changing it renames the same link; the old name stops working.
+    /// Makes the account's personal pay link: a reusable open-amount link "Pay {name}" at diro.../t/{token}, where the
+    /// token is random and secret. Asked again, it gives the same link a new token: the old address stops working at
+    /// once (for a link that was shared too widely), and the payments made so far stay on the link.
     /// </summary>
-    public async Task<DiroPaymentRequestDto> SetHandleAsync(BankCustomer customer, string mode, string? raw, CancellationToken ct)
+    public async Task<DiroPaymentRequestDto> NewPayLinkAsync(BankCustomer customer, string mode, CancellationToken ct)
     {
         _engine.RequireMode(mode);
-        var handle = NormalizeHandle(raw)
-            ?? throw CmsException.Invalid("Check your pay name.", new { handle = "3 to 30 letters, digits or dashes; not starting or ending with a dash." });
-        var taken = await _db.DiroPaymentRequests.AsNoTracking().AnyAsync(x => x.Handle == handle && x.Mode == mode && x.RequesterId != customer.Id, ct);
-        if (taken) throw CmsException.Conflict("HANDLE_TAKEN", "This pay name is taken. Try another.");
         var r = await _db.DiroPaymentRequests.FirstOrDefaultAsync(x => x.RequesterId == customer.Id && x.Mode == mode && x.Handle != null && x.Status == "open", ct);
         if (r is null)
         {
@@ -383,31 +375,31 @@ public sealed class DiroRequestService
                 null, ct);
             r = await _db.DiroPaymentRequests.FirstAsync(x => x.PublicId == created.Id, ct);
         }
-        // A closed pay link of this account keeps its old name until another one takes it over.
-        foreach (var old in await _db.DiroPaymentRequests.Where(x => x.RequesterId == customer.Id && x.Mode == mode && x.Handle == handle && x.Id != r.Id).ToListAsync(ct))
-            old.Handle = null;
-        await _db.SaveChangesAsync(ct);
-        r.Handle = handle;
-        r.ExpiresAtUtc = DateTime.UtcNow.AddYears(5);
-        r.UpdatedAtUtc = DateTime.UtcNow;
-        try
+        for (var attempt = 0; ; attempt++)
         {
-            await _db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            throw CmsException.Conflict("HANDLE_TAKEN", "This pay name is taken. Try another.");
+            r.Handle = DiroIds.New("", 20);
+            r.ExpiresAtUtc = DateTime.UtcNow.AddYears(5);
+            r.UpdatedAtUtc = DateTime.UtcNow;
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+                break;
+            }
+            catch (DbUpdateException) when (attempt < 2)
+            {
+                // Two equal random tokens: practically never. Draw again.
+            }
         }
         return await DtoAsync(r, ct);
     }
 
-    /// <summary>The open link behind a pay name: live once live payments are approved, else test.</summary>
-    public async Task<DiroPaymentRequest> FindByHandleAsync(string? raw, CancellationToken ct)
+    /// <summary>The open link behind a pay-link token: live once live payments are approved, else test.</summary>
+    public async Task<DiroPaymentRequest> FindByPayTokenAsync(string? raw, CancellationToken ct)
     {
-        var handle = NormalizeHandle(raw) ?? throw CmsException.NotFound("The pay name");
+        var token = NormalizePayToken(raw) ?? throw CmsException.NotFound("The pay link");
         var mode = _engine.Options.LiveApproved ? DiroModes.Live : DiroModes.Test;
-        return await _db.DiroPaymentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Handle == handle && x.Mode == mode && x.Status == "open", ct)
-            ?? throw CmsException.NotFound("The pay name");
+        return await _db.DiroPaymentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Handle == token && x.Mode == mode && x.Status == "open", ct)
+            ?? throw CmsException.NotFound("The pay link");
     }
 
     /// <summary>

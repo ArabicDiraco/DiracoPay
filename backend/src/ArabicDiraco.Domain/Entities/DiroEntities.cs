@@ -136,8 +136,8 @@ public class DiroPaymentRequest : BaseEntity
     public Guid? PaymentId { get; set; }
     public string IdempotencyKey { get; set; } = string.Empty;
     /// <summary>
-    /// Links only: the account's personal pay name (diro.../pay/{handle}), a reusable open-amount link anyone can pay.
-    /// One per account and mode, unique per mode.
+    /// Links only: the secret token of the account's personal pay link (diro.../t/{token}), a reusable open-amount
+    /// link anyone with the address can pay. Random, so it can't be guessed; one per account and mode, unique per mode.
     /// </summary>
     public string? Handle { get; set; }
 }

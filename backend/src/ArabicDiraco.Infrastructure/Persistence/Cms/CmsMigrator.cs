@@ -117,6 +117,13 @@ public static class CmsMigrator
                 "ALTER TABLE \"DiroPaymentRequests\" ADD COLUMN IF NOT EXISTS \"Handle\" character varying(30);",
                 "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_DiroPaymentRequests_Handle_Mode\" ON \"DiroPaymentRequests\" (\"Handle\", \"Mode\") WHERE \"Handle\" IS NOT NULL;",
             }),
+
+        new("20261212_05_diro_pay_link_tokens",
+            "DIRO personal pay links use a random secret token (diro.../t/{token}) instead of a chosen name: names from before stop working; the links and their payments stay",
+            _ => new[]
+            {
+                "UPDATE \"DiroPaymentRequests\" SET \"Handle\" = NULL WHERE \"Handle\" IS NOT NULL AND (length(\"Handle\") <> 20 OR \"Handle\" ~ '[^0-9a-z]');",
+            }),
     };
 
     /// <summary>The DIRO ledger and payment history are append-only: the database refuses UPDATE and DELETE on them (PostgreSQL).</summary>

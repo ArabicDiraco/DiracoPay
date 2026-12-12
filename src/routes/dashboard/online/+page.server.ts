@@ -28,7 +28,7 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
     tab, mode, error: null as string | null, liveRefused: false,
     overview: null as DiroOverview | null, payments: null as DiroPage<DiroPayment> | null, payment: null as DiroPayment | null,
     status: url.searchParams.get('status') ?? '', search: url.searchParams.get('q') ?? '',
-    requests: [] as DiroRequest[], payName: null as DiroRequest | null, shown: null as DiroRequest | null, qrSvg: null as string | null, settlements: [] as DiroSettlement[],
+    requests: [] as DiroRequest[], payLink: null as DiroRequest | null, shown: null as DiroRequest | null, qrSvg: null as string | null, settlements: [] as DiroSettlement[],
     keys: [] as DiroApiKey[], endpoints: [] as DiroEndpoint[], deliveries: null as DiroPage<DiroDelivery> | null,
     isAdmin: ADMINS.includes(membership?.role ?? ''), events: [...DIRO_EVENTS], diroUrl: diroUrl()
   };
@@ -43,9 +43,9 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
       const id = url.searchParams.get('payment');
       if (id) out.payment = await diroAccount.payment(u, r, mode, id);
     } else if (tab === 'links') {
-      const [all, named] = await Promise.all([diroAccount.requests(u, r), diroAccount.handle(u, r, mode)]);
+      const [all, mine] = await Promise.all([diroAccount.requests(u, r), diroAccount.payLink(u, r, mode)]);
       out.requests = all.filter((x) => x.mode === mode);
-      out.payName = named.handle;
+      out.payLink = mine.payLink;
       out.shown = out.requests.find((x) => x.id === url.searchParams.get('show')) ?? null;
       if (out.shown) out.qrSvg = await qr(out.shown.payUrl);
     } else if (out.isAdmin) {
@@ -120,14 +120,12 @@ export const actions: Actions = {
       return { done: `Request sent to ${x.payerEmail ?? str(f, 'payer')}.`, show: x.id };
     });
   },
-  payName: async ({ request, locals, cookies }) => {
+  payLink: async ({ request, locals, cookies }) => {
     const f = await request.formData();
-    const handle = str(f, 'handle').replace(/^@/, '').toLowerCase();
-    if (!/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(handle) || handle.includes('--'))
-      return fail(400, { message: 'A pay name is 3 to 30 letters, numbers or dashes, like erickson or jan-de-vries.' });
+    const renew = f.get('renew') === '1';
     return run(locals, cookies, async (u, r) => {
-      const x = await diroAccount.setHandle(u, r, modeOf(str(f, 'mode')), handle);
-      return { done: `Your pay name is now ${x.handle ?? handle}.` };
+      await diroAccount.newPayLink(u, r, modeOf(str(f, 'mode')));
+      return { done: renew ? 'Your pay link has a new address. The old one no longer works.' : 'Your pay link is ready.' };
     });
   },
   cancelRequest: async ({ request, locals, cookies }) => {

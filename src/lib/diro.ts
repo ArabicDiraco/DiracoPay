@@ -26,8 +26,8 @@ export interface DiroRequest {
   id: string; mode: DiroMode; status: string; amount: number; currency: string; amountDisplay: string; description: string; requesterName: string;
   payerEmail: string | null; expiresAt: string; paymentId: string | null; createdAt: string; payUrl: string; kind: 'request' | 'link';
   title: string | null; openAmount: boolean; reusable: boolean; paymentCount: number; note: string | null;
-  /** The pay name, when this is the account's pay-name link (diro.../pay/{handle}). */
-  handle?: string | null;
+  /** The secret token, when this is the account's personal pay link (diro.../t/{token}). */
+  payToken?: string | null;
 }
 
 export interface DiroApiKey { id: string; name: string; mode: DiroMode; kind: 'secret' | 'publishable'; prefix: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null; expiresAt: string | null }

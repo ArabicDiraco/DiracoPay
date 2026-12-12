@@ -269,12 +269,12 @@ public sealed class DiroCheckoutController : ControllerBase
         return await RequestView(await requests.FindAsync(id, ct), requests, ct);
     }
 
-    /// <summary>A pay name (diro.../pay/{handle}): the account's reusable open-amount link, as the payer sees it.</summary>
-    [HttpGet("handles/{handle}")]
-    public async Task<IActionResult> GetHandle(string handle, [FromServices] DiroRequestService requests, CancellationToken ct)
+    /// <summary>A personal pay link (diro.../t/{token}): the account's reusable open-amount link, as the payer sees it.</summary>
+    [HttpGet("pay-links/{token}")]
+    public async Task<IActionResult> GetPayLink(string token, [FromServices] DiroRequestService requests, CancellationToken ct)
     {
         RequireServiceKey();
-        return await RequestView(await requests.FindByHandleAsync(handle, ct), requests, ct);
+        return await RequestView(await requests.FindByPayTokenAsync(token, ct), requests, ct);
     }
 
     private async Task<IActionResult> RequestView(DiroPaymentRequest r, DiroRequestService requests, CancellationToken ct)
@@ -428,21 +428,20 @@ public sealed class DiroAccountController : ControllerBase
 
     // ---------------------------------------------------------------- Links, requests, sending money
 
-    public sealed record HandleInput(string? Handle);
-
-    [HttpGet("handle")]
-    public async Task<IActionResult> Handle(string customer, [FromQuery] string? mode, [FromServices] DiroRequestService requests, CancellationToken ct)
+    /// <summary>The account's personal pay link (diro.../t/{token}), or null when it has none.</summary>
+    [HttpGet("pay-link")]
+    public async Task<IActionResult> PayLink(string customer, [FromQuery] string? mode, [FromServices] DiroRequestService requests, CancellationToken ct)
     {
         var (c, _, _) = await MemberAsync(customer, Readers, ct);
-        return Ok(new { handle = await requests.HandleAsync(c.Id, Mode(mode), ct) });
+        return Ok(new { payLink = await requests.PayLinkAsync(c.Id, Mode(mode), ct) });
     }
 
-    /// <summary>Sets the account's pay name (diro.../pay/{handle}). Owners and admins only: it is the account's public name.</summary>
-    [HttpPut("handle")]
-    public async Task<IActionResult> SetHandle(string customer, [FromQuery] string? mode, [FromBody] HandleInput input, [FromServices] DiroRequestService requests, CancellationToken ct)
+    /// <summary>Makes the personal pay link, or gives it a new secret token (the old address stops working). Owners and admins only.</summary>
+    [HttpPost("pay-link")]
+    public async Task<IActionResult> NewPayLink(string customer, [FromQuery] string? mode, [FromServices] DiroRequestService requests, CancellationToken ct)
     {
         var (c, _, _) = await MemberAsync(customer, Admins, ct);
-        return Ok(await requests.SetHandleAsync(c, Mode(mode), input.Handle, ct));
+        return Ok(await requests.NewPayLinkAsync(c, Mode(mode), ct));
     }
 
     [HttpGet("requests")]

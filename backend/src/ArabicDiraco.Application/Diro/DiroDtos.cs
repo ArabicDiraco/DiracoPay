@@ -86,7 +86,7 @@ public sealed record DiroMethodDto(string Id, string Name, string Provider, long
 public sealed record DiroPaymentRequestDto(string Id, string Mode, string Status, long Amount, string Currency, string AmountDisplay,
     string Description, string RequesterId, string RequesterName, string? PayerId, string? PayerEmail, DateTime ExpiresAt,
     string? PaymentId, DateTime CreatedAt, string PayUrl, string Kind = "request", string? Title = null, bool OpenAmount = false,
-    bool Reusable = false, int PaymentCount = 0, string? Note = null, string? Handle = null);
+    bool Reusable = false, int PaymentCount = 0, string? Note = null, string? PayToken = null);
 
 public sealed record DiroApiKeyDto(Guid Id, string Name, string Mode, string Kind, string Prefix, DateTime CreatedAt, DateTime? LastUsedAt,
     DateTime? RevokedAt, DateTime? ExpiresAt);
