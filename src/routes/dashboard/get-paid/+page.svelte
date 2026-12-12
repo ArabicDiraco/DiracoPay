@@ -29,7 +29,7 @@
   let filter: 'active' | 'all' = 'active';
   $: shownLinks = data.links.filter((l) => filter === 'all' || l.status === 'active');
 
-  const linkUrl = (code: string) => `${data.origin}/l/${code}`;
+  const linkUrl = (code: string) => `${data.diro}/l/${code}`;
   async function copy(code: string) {
     try {
       await navigator.clipboard.writeText(linkUrl(code));
@@ -84,7 +84,7 @@
           <div class="shown-acts">
             <button type="button" class="btn btn--sm" on:click={() => share(l)}>Share</button>
             <button type="button" class="btn btn--secondary btn--sm" on:click={() => window.print()}>Print QR</button>
-            <a class="btn btn--secondary btn--sm" href={`/l/${l.code}`} target="_blank" rel="noopener">Open pay page</a>
+            <a class="btn btn--secondary btn--sm" href={linkUrl(l.code)} target="_blank" rel="noopener">Open pay page</a>
             <a class="btn btn--secondary btn--sm" href="/dashboard/sales?link={l.id}">Sales ({l.paymentCount})</a>
             <a class="close" href="/dashboard/get-paid" aria-label="Close">✕</a>
           </div>

@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import type { Actions, PageServerLoad } from './$types';
 import { bank, BankError, currentCustomer } from '$lib/server/bank';
 import type { BankPaymentLink } from '$lib/bank';
+import { diroUrl, payUrl } from '$lib/server/diro';
 
 /** The QR code of a payment link, as an SVG drawn on the server (near-black on white, quiet zone of one module). */
 const qr = (url: string) => QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#121417', light: '#ffffff' } });
@@ -10,7 +11,7 @@ const qr = (url: string) => QRCode.toString(url, { type: 'svg', margin: 1, error
 /** Get paid: the business's payment links and QR codes; `?show=CODE` opens one with its QR code. */
 export const load: PageServerLoad = async ({ parent, locals, url }) => {
   const { overview, membership } = await parent();
-  const base = { links: [] as BankPaymentLink[], shown: null as BankPaymentLink | null, qrSvg: null as string | null, origin: url.origin };
+  const base = { links: [] as BankPaymentLink[], shown: null as BankPaymentLink | null, qrSvg: null as string | null, diro: diroUrl() };
   if (!locals.user || overview?.customer.status !== 'active' || membership?.type !== 'business') return base;
   let links: BankPaymentLink[] = [];
   try {
@@ -19,7 +20,7 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
     return base;
   }
   const shown = links.find((l) => l.code === url.searchParams.get('show')) ?? null;
-  return { ...base, links, shown, qrSvg: shown ? await qr(`${url.origin}/l/${shown.code}`) : null };
+  return { ...base, links, shown, qrSvg: shown ? await qr(payUrl(shown.code)) : null };
 };
 
 export const actions: Actions = {

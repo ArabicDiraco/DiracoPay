@@ -4,7 +4,7 @@ using ArabicDiraco.Application.Banking;
 namespace ArabicDiraco.Api.Controllers.v1;
 
 /// <summary>
-/// Payment links on Diraco Pay: a payer opens <c>pay.diraco.com/l/{code}</c> and pays a business. Only the Pay site's
+/// Payment links on Diraco Pay: a payer opens the link on Diraco Diro, the checkout (<c>{DIRO_URL}/l/{code}</c>), and pays a business. Only the Pay and Diro sites'
 /// server calls these, with the shared key. The payer sees the business's display name and the link, never its account.
 /// Sandbox: paying is simulated and no card details are asked for.
 /// </summary>

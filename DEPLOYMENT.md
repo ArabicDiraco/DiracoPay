@@ -12,7 +12,7 @@ Everything below sets up the **sandbox**. Going live needs the approvals in [`ba
 | Formance Ledger v2.4.19 and its PostgreSQL | optional (second ledger) | `ghcr.io/formancehq/ledger:v2.4.19`, MIT | 3068 |
 | Hyperswitch router, PostgreSQL, Redis, Superposition | optional (card payments) | Hyperswitch's own compose at tag `2026.12.11.0`, Apache-2.0 | 8080 |
 
-Only the Pay site is public. The API is reached by the Pay site; the webhook path `/api/v1/diraco-pay/webhooks/hyperswitch` is reached by Hyperswitch. Nothing else is published.
+Only the Pay site and Diraco Diro (the checkout, repository ArabicDiraco/DiracoDiro) are public. The API is reached by those two sites; the webhook path `/api/v1/diraco-pay/webhooks/hyperswitch` is reached by Hyperswitch. Nothing else is published.
 
 ## 1. Site, API and database
 
@@ -22,6 +22,8 @@ docker compose up --build                  # PostgreSQL + API on :5000; migratio
 cd .. && cp .env.example .env              # fill in sign-in values and DIRACO_PAY_API_KEY = DIRACO_PAY_SERVICE_KEY
 pnpm install && pnpm build && node build
 ```
+
+Then deploy Diraco Diro from its own repository (see its README) with the same `DIRACO_PAY_API_URL` and `DIRACO_PAY_API_KEY`, and set `DIRO_URL` here to its address. Payment links and QR codes point there; `/l/{code}` on the Pay site redirects to it.
 
 The API applies its migrations in order at start (`CmsSchemaMigrations` records each one). The integrations add `20261212_01_banking_integrations`: provider and refund columns on link payments, and the tables `BankLedgerExports` and `BankProviderEvents`. It is safe on an existing database; it was run on one with data.
 
@@ -84,7 +86,7 @@ The API refuses to start if Hyperswitch is on with a key that isn't `snd_` or `d
 ## 4. Checks after deploying
 
 1. `GET /health` → `Healthy`.
-2. Open a business, verify it in the ops console, make a payment link and pay it by card on `/l/{code}`. The receipt's provider reference starts with `dp_`, and `GET /payments/{id}` on Hyperswitch shows `succeeded`.
+2. Open a business, verify it in the ops console, make a payment link and pay it by card on Diraco Diro (`{DIRO_URL}/l/{code}`). The receipt's provider reference starts with `dp_`, and `GET /payments/{id}` on Hyperswitch shows `succeeded`.
 3. Refund it on the Sales page. Hyperswitch shows the refund `succeeded`, and the business balance is back to where it was.
 4. `POST /api/v1/banking/ops/ledger/reconcile` → `balanced: true`. `GET /api/v1/banking/ops/ledger/mirror` → `matches: true`.
 

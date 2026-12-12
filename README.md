@@ -21,7 +21,7 @@ Platform documents: [ARCHITECTURE.md](ARCHITECTURE.md) · [API_DOCUMENTATION.md]
 | `/dashboard/get-paid` | Business: payment links (one payment) and QR codes (any number of payments); copy, share, print the QR, switch off | `src/routes/dashboard/get-paid/` |
 | `/dashboard/sales` | Business: totals, sales per day, every payment, filter per link; owners, admins and approvers refund card sales in full (refunded sales leave the totals) | `src/routes/dashboard/sales/` |
 | `/dashboard/team` | Business: people and roles (owner, admin, approver, initiator, viewer), second approval from an amount | `src/routes/dashboard/team/` |
-| `/l/{code}` | Public pay page of a payment link or QR code: the customer pays by test card or crypto and gets a receipt (sandbox) | `src/routes/l/[code]/` |
+| `/l/{code}` | Redirects to the checkout on Diraco Diro (`DIRO_URL`, repository ArabicDiraco/DiracoDiro), so links printed earlier keep working | `src/routes/l/[code]/` |
 | `/dashboard/accounts` | Accounts and wallets; open a money account (AED, EUR, USD, GBP) or a crypto wallet (USDC, BTC, ETH) | `src/routes/dashboard/accounts/` |
 | `/dashboard/send` | Send: to a Diraco account, to a bank (IBAN beneficiary), crypto to a wallet address (with network), Exchange (price first, then confirm) | `src/routes/dashboard/send/` |
 | `/dashboard/receive` | Account number, or the wallet's address per network with Copy; sandbox test deposit for crypto | `src/routes/dashboard/receive/` |
@@ -66,7 +66,7 @@ The banking pages call the backend's banking API (`/api/v1/banking/...`) from th
 - **Sign-in link:** with the service key, the site exchanges the payer's auth.diraco.com id for a short-lived banking token (`POST /api/v1/diraco-pay/session`). The first time, the backend creates a plain customer user for that payer and remembers the link; a staff account is never used.
 - **Opening an account:** the payer fills in name, date of birth, country and main currency. The customer stays *being checked* until an officer verifies it in the admin banking console (sandbox KYC).
 - **Crypto (banking sandbox):** USDC (Ethereum, Solana), BTC (Bitcoin), ETH (Ethereum) held in the Diraco account. Separate from the self-custodial wallet below. Receive addresses are made up for the sandbox; sends are checked for the address format, add a network fee and confirm at once. Exchange prices are sandbox prices.
-- **Business:** a payer can open a business account next to their personal one and switch between them. Business customers get paid with payment links and QR codes: the backend posts each payment (minus 1.5% for card, 1% for crypto) to the business account; customers pay on `/l/{code}`, which reads the link through the service key (`/api/v1/diraco-pay/links/...`). Sandbox only: no card details are asked for and no crypto moves.
+- **Business:** a payer can open a business account next to their personal one and switch between them. Business customers get paid with payment links and QR codes: the backend posts each payment (minus 1.5% for card, 1% for crypto) to the business account; customers pay on Diraco Diro, the separate checkout site (`{DIRO_URL}/l/{code}`), which reads and pays the link through the service key (`/api/v1/diraco-pay/links/...`). Diro uses the same `DIRACO_PAY_API_KEY`. Sandbox only: no card details are asked for and no crypto moves.
 - Without `DIRACO_PAY_API_KEY` the banking pages say banking isn't connected; invoices still work.
 
 ## Crypto wallet (self-custodial)
