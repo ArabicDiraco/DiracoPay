@@ -102,6 +102,7 @@ public static class BankingRegistration
         services.AddScoped<BankTransferEngine>();
         services.AddScoped<BankingService>();
         services.AddScoped<BankingOpsService>();
+        services.AddScoped<BankLedgerMirror>();
         return services;
     }
 }

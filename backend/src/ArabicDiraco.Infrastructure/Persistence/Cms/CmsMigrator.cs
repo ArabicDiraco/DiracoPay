@@ -97,6 +97,22 @@ public static class CmsMigrator
         new("20261211_16_banking_payment_links",
             "Getting paid: payment links and QR codes a customer shares, and the payments made on them (sandbox)",
             db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "BankPaymentLinks", "BankLinkPayments" })),
+
+        new("20261212_01_banking_integrations",
+            "Diraco Pay integrations: link payments remember their payment provider (sandbox or the self-hosted Hyperswitch switch), its status and refunds; ledger transactions copied to the self-hosted Formance ledger; signed provider events kept once",
+            db => BankingIntegrationStatements.Concat(SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "BankLedgerExports", "BankProviderEvents" })).ToList()),
+    };
+
+    public static readonly IReadOnlyList<string> BankingIntegrationStatements = new[]
+    {
+        "ALTER TABLE \"BankLinkPayments\" ADD COLUMN IF NOT EXISTS \"Provider\" character varying(20) NOT NULL DEFAULT 'sandbox';",
+        "ALTER TABLE \"BankLinkPayments\" ADD COLUMN IF NOT EXISTS \"ProviderStatus\" character varying(40);",
+        "ALTER TABLE \"BankLinkPayments\" ADD COLUMN IF NOT EXISTS \"RefundedMinor\" bigint NOT NULL DEFAULT 0;",
+        "ALTER TABLE \"BankLinkPayments\" ADD COLUMN IF NOT EXISTS \"RefundReference\" character varying(20);",
+        "ALTER TABLE \"BankLinkPayments\" ADD COLUMN IF NOT EXISTS \"RefundProviderReference\" character varying(100);",
+        "ALTER TABLE \"BankLinkPayments\" ADD COLUMN IF NOT EXISTS \"RefundTransactionId\" uuid;",
+        "ALTER TABLE \"BankLinkPayments\" ADD COLUMN IF NOT EXISTS \"RefundedAtUtc\" timestamp with time zone;",
+        "CREATE INDEX IF NOT EXISTS \"IX_BankLinkPayments_ProviderReference\" ON \"BankLinkPayments\" (\"ProviderReference\");",
     };
 
     public static readonly IReadOnlyList<string> BankingCryptoStatements = new[]

@@ -100,6 +100,9 @@ public sealed partial class BankingService
                               where p.CustomerId == m.Customer.Id && p.CreatedAtUtc >= since
                               orderby p.CreatedAtUtc descending
                               select new { p, l.Title }).Take(5000).ToListAsync(ct);
+        // Refunded sales don't count as sales (they still show in the list and in "recent", marked refunded).
+        var recent = payments.Take(10).Select(x => PaymentDto(x.p, x.Title)).ToList();
+        payments = payments.Where(x => x.p.RefundedMinor == 0).ToList();
         var totals = payments.GroupBy(x => x.p.Currency).OrderBy(g => g.Key).Select(g => new BankSalesTotalDto(g.Key,
             BankMoney.Format(g.Where(x => x.p.CreatedAtUtc >= now.Date).Sum(x => x.p.AmountMinor), g.Key),
             BankMoney.Format(g.Where(x => x.p.CreatedAtUtc >= now.Date.AddDays(-6)).Sum(x => x.p.AmountMinor), g.Key),
@@ -113,7 +116,6 @@ public sealed partial class BankingService
                 var list = payments.Where(x => x.p.Currency == currency && x.p.CreatedAtUtc >= day && x.p.CreatedAtUtc < day.AddDays(1)).ToList();
                 days.Add(new BankSalesDayDto(DateOnly.FromDateTime(day), currency, BankMoney.Format(list.Sum(x => x.p.AmountMinor), currency), list.Count));
             }
-        var recent = payments.Take(10).Select(x => PaymentDto(x.p, x.Title)).ToList();
         var active = await _db.BankPaymentLinks.CountAsync(l => l.CustomerId == m.Customer.Id && l.Status == LinkStatuses.Active, ct);
         return new BankSalesDto(totals, days, recent, active);
     }
@@ -207,11 +209,39 @@ public sealed partial class BankingService
             if (method == "crypto") cryptoAmount = await CryptoAmountAsync(amount!.Value, link.Currency, asset!, ct);
             var bps = method == "card" ? _options.LinkCardFeeBasisPoints : _options.LinkCryptoFeeBasisPoints;
             var fee = (amount!.Value * bps + 5_000) / 10_000;
+
+            // Card payments go through the self-hosted Hyperswitch switch when it is on. Its payment id is derived from the
+            // link and the Pay site's key, so a retry (or a second attempt after a write conflict) finds the same payment
+            // instead of charging again. Only a payment Hyperswitch reports as succeeded is posted to the ledger.
+            HyperswitchPayment? switched = null;
+            if (method == "card" && UseHyperswitch)
+            {
+                var switchId = HyperswitchWebhooks.StableId("dp_", $"link:{link.Id}:{key}");
+                try
+                {
+                    switched = await _hyperswitch!.CreateSandboxCardPaymentAsync(switchId, amount.Value, link.Currency,
+                        $"{link.Title} ({link.Code})", new Dictionary<string, string> { ["diraco_link"] = link.Code, ["diraco_key"] = key }, ct);
+                }
+                catch (HyperswitchException e)
+                {
+                    throw CmsException.Conflict("PAYMENT_NOT_COMPLETED", $"The card payment didn't go through: {e.Message}");
+                }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+                {
+                    throw new CmsException(503, "PAYMENT_SWITCH_UNAVAILABLE", "The card payment service can't be reached. Nothing was charged or booked; try again.");
+                }
+                if (switched.Status != HyperswitchStatuses.Succeeded)
+                    throw CmsException.Conflict("PAYMENT_NOT_COMPLETED", switched.Status == HyperswitchStatuses.Failed
+                        ? $"The card was declined{(switched.ErrorMessage is { Length: > 0 } m ? $": {m}" : ".")}"
+                        : $"The card payment isn't complete yet (status {switched.Status}). Nothing was booked; try again in a moment.");
+            }
             var payment = new BankLinkPayment
             {
                 LinkId = link.Id, CustomerId = customer.Id, AccountId = account.Id, Reference = BankIdentifiers.Reference("LP"),
                 AmountMinor = amount.Value, FeeMinor = fee, Currency = link.Currency, Method = method, CryptoAsset = asset, CryptoAmount = cryptoAmount,
-                CryptoNetwork = network, ProviderReference = method == "crypto" ? BankCrypto.SandboxTxHash(network!) : BankIdentifiers.Reference("AUTH", 10),
+                CryptoNetwork = network,
+                ProviderReference = switched?.PaymentId ?? (method == "crypto" ? BankCrypto.SandboxTxHash(network!) : BankIdentifiers.Reference("AUTH", 10)),
+                Provider = switched is null ? "sandbox" : "hyperswitch", ProviderStatus = switched?.Status ?? HyperswitchStatuses.Succeeded,
                 PayerName = payerName!, PayerEmail = payerEmail, IdempotencyKey = key
             };
             var settlement = await _ledger.SystemAccountAsync(BankSystemAccounts.Settlement, link.Currency, ct);
@@ -221,7 +251,8 @@ public sealed partial class BankingService
                 new(account, amount.Value - fee, $"{link.Title} · {payerName}")
             };
             if (fee > 0) lines.Add(new BankPostingLine(await _ledger.SystemAccountAsync(BankSystemAccounts.Fees, link.Currency, ct), fee));
-            var tx = await _ledger.Post(BankTransactionKinds.LinkPayment, $"Payment link {link.Code}: {link.Title} ({method}, sandbox)",
+            var tx = await _ledger.Post(BankTransactionKinds.LinkPayment,
+                $"Payment link {link.Code}: {link.Title} ({method}, {(switched is null ? "sandbox" : "Hyperswitch sandbox")})",
                 $"link:{link.Id}:{key}", lines, null, ct);
             payment.TransactionId = tx.Id;
             _db.BankLinkPayments.Add(payment);
@@ -287,5 +318,6 @@ public sealed partial class BankingService
 
     private static BankLinkPaymentDto PaymentDto(BankLinkPayment p, string title) => new(p.Id, p.Reference, p.LinkId, title,
         BankMoney.Format(p.AmountMinor, p.Currency), BankMoney.Format(p.FeeMinor, p.Currency), BankMoney.Format(p.AmountMinor - p.FeeMinor, p.Currency),
-        p.Currency, p.Method, p.CryptoAsset, p.CryptoAmount, p.CryptoNetwork, p.ProviderReference, p.PayerName, p.PayerEmail, p.CreatedAtUtc);
+        p.Currency, p.Method, p.CryptoAsset, p.CryptoAmount, p.CryptoNetwork, p.ProviderReference, p.PayerName, p.PayerEmail, p.CreatedAtUtc,
+        p.Provider, p.ProviderStatus, p.RefundedMinor > 0 ? BankMoney.Format(p.RefundedMinor, p.Currency) : null, p.RefundReference, p.RefundedAtUtc);
 }

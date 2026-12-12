@@ -174,6 +174,8 @@ export const bank = {
   sales: (u: PayUser, r: string) => call<BankSales>(u, `/customers/${ref(r)}/sales`),
   salesPayments: (u: PayUser, r: string, page = 1, linkId?: string) =>
     call<BankPage<BankLinkPayment>>(u, `/customers/${ref(r)}/sales/payments?page=${page}&pageSize=25${linkId ? `&linkId=${ref(linkId)}` : ''}`),
+  refundSale: (u: PayUser, r: string, id: string, reason?: string) =>
+    call<BankLinkPayment>(u, `/customers/${ref(r)}/sales/payments/${ref(id)}/refund`, post({ reason })),
   testCardPayment: (u: PayUser, r: string, id: string, amount: string, merchant: string) =>
     call<{ status: string; declineReason: string | null; amount: string; currency: string }>(u, `/customers/${ref(r)}/cards/${ref(id)}/simulate-payment`,
       post({ amount, merchant, idempotencyKey: randomUUID() }))

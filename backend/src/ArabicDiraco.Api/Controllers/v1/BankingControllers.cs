@@ -184,6 +184,11 @@ public sealed class BankingController : ControllerBase
     public async Task<ActionResult<BankPage<BankLinkPaymentDto>>> SalesPayments(string customer, [FromQuery] Guid? linkId, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25, CancellationToken ct = default) => await _banking.LinkPaymentsAsync(customer, linkId, page, pageSize, ct);
 
+    /// <summary>Refunds a card payment made on a payment link, in full (through Hyperswitch when it processed the payment).</summary>
+    [HttpPost("customers/{customer}/sales/payments/{id:guid}/refund")]
+    public async Task<ActionResult<BankLinkPaymentDto>> RefundSale(string customer, Guid id, [FromBody] BankLinkRefundInput input, CancellationToken ct) =>
+        await _banking.RefundLinkPaymentAsync(customer, id, input, ct);
+
     [HttpGet("customers/{customer}/notifications")]
     public async Task<ActionResult<List<BankNotificationDto>>> Notifications(string customer, CancellationToken ct) => await _banking.NotificationsAsync(customer, ct);
 
@@ -289,4 +294,13 @@ public sealed class BankingOpsController : ControllerBase
 
     [HttpPost("ledger/reconcile")]
     public async Task<ActionResult<BankReconciliationDto>> Reconcile(CancellationToken ct) => await _ops.ReconcileAsync(ct);
+
+    /// <summary>The copy of the ledger in the self-hosted Formance ledger: how far it is, and whether the balances match.</summary>
+    [HttpGet("ledger/mirror")]
+    public async Task<ActionResult<BankLedgerMirrorStatusDto>> Mirror([FromServices] BankLedgerMirror mirror, CancellationToken ct) => await mirror.StatusAsync(ct);
+
+    /// <summary>Signed events received from the payment switch (Hyperswitch), newest first.</summary>
+    [HttpGet("provider-events")]
+    public async Task<ActionResult<List<BankProviderEventDto>>> ProviderEvents([FromQuery] string? outcome, CancellationToken ct) =>
+        await _ops.ProviderEventsAsync(outcome, ct);
 }

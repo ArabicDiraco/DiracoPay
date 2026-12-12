@@ -57,7 +57,7 @@ export function dateTime(iso: string): string {
 
 export interface BankMember { id: string; userId: string; email: string; name: string; role: string; status: string; createdAtUtc: string }
 export interface BankPaymentLink { id: string; code: string; title: string; description: string | null; amount: string | null; currency: string; accountId: string; accountNumber: string; reusable: boolean; acceptCard: boolean; acceptCrypto: boolean; status: string; paymentCount: number; paid: string; expiresAtUtc: string | null; createdAtUtc: string }
-export interface BankLinkPayment { id: string; reference: string; linkId: string; linkTitle: string; amount: string; fee: string; net: string; currency: string; method: string; cryptoAsset: string | null; cryptoAmount: string | null; cryptoNetwork: string | null; providerReference: string | null; payerName: string; payerEmail: string | null; createdAtUtc: string }
+export interface BankLinkPayment { id: string; reference: string; linkId: string; linkTitle: string; amount: string; fee: string; net: string; currency: string; method: string; cryptoAsset: string | null; cryptoAmount: string | null; cryptoNetwork: string | null; providerReference: string | null; payerName: string; payerEmail: string | null; createdAtUtc: string; provider?: string; providerStatus?: string | null; refunded?: string | null; refundReference?: string | null; refundedAtUtc?: string | null }
 export interface BankSales { totals: { currency: string; today: string; week: string; month: string; countMonth: number; netMonth: string }[]; days: { date: string; currency: string; amount: string; count: number }[]; recent: BankLinkPayment[]; activeLinks: number }
 export interface PublicLink { code: string; title: string; description: string | null; businessName: string; amount: string | null; currency: string; reusable: boolean; acceptCard: boolean; acceptCrypto: boolean; status: string; crypto: { asset: string; networks: string[]; amount: string | null }[]; sandbox: boolean }
 export interface LinkReceipt { reference: string; linkCode: string; title: string; businessName: string; amount: string; currency: string; method: string; cryptoAsset: string | null; cryptoAmount: string | null; cryptoNetwork: string | null; providerReference: string | null; payerName: string; createdAtUtc: string; sandbox: boolean }
@@ -66,7 +66,7 @@ export interface LinkReceipt { reference: string; linkCode: string; title: strin
 export const ROLES: Record<string, string> = {
   owner: 'Everything, including adding owners',
   admin: 'Everything except adding owners',
-  approver: 'Approves payments made by others',
+  approver: 'Approves payments made by others, and refunds sales',
   initiator: 'Makes payments and payment links',
   viewer: 'Sees balances and sales only'
 };

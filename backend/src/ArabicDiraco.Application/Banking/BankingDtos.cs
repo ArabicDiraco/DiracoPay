@@ -251,7 +251,10 @@ public sealed record BankPaymentLinkDto(Guid Id, string Code, string Title, stri
 
 public sealed record BankLinkPaymentDto(Guid Id, string Reference, Guid LinkId, string LinkTitle, string Amount, string Fee, string Net,
     string Currency, string Method, string? CryptoAsset, string? CryptoAmount, string? CryptoNetwork, string? ProviderReference,
-    string PayerName, string? PayerEmail, DateTime CreatedAtUtc);
+    string PayerName, string? PayerEmail, DateTime CreatedAtUtc, string Provider = "sandbox", string? ProviderStatus = null,
+    string? Refunded = null, string? RefundReference = null, DateTime? RefundedAtUtc = null);
+
+public sealed record BankLinkRefundInput(string? Reason);
 
 public sealed record BankSalesTotalDto(string Currency, string Today, string Week, string Month, int CountMonth, string NetMonth);
 
@@ -284,3 +287,6 @@ public sealed class BankLinkPayInput
 public sealed record BankLinkReceiptDto(string Reference, string LinkCode, string Title, string BusinessName, string Amount, string Currency,
     string Method, string? CryptoAsset, string? CryptoAmount, string? CryptoNetwork, string? ProviderReference, string PayerName,
     DateTime CreatedAtUtc, bool Sandbox);
+
+public sealed record BankProviderEventDto(Guid Id, string Provider, string EventId, string EventType, string? ObjectId, string? ObjectStatus,
+    string Outcome, DateTime ReceivedAtUtc);

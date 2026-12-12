@@ -104,6 +104,10 @@ public static class DependencyInjection
 
         // Step 8: Developer Platform & Integrations
         services.AddHttpClient<WebhookDeliveryClient>();
+        // Diraco Pay integrations, self-hosted: Formance Ledger (mirror of the banking ledger) and the Hyperswitch payment switch.
+        // Both are off unless Banking:Formance:Enabled / Banking:Hyperswitch:Enabled are set.
+        services.AddHttpClient<ArabicDiraco.Application.Banking.IFormanceLedgerClient, ArabicDiraco.Infrastructure.Banking.FormanceLedgerClient>();
+        services.AddHttpClient<ArabicDiraco.Application.Banking.IHyperswitchClient, ArabicDiraco.Infrastructure.Banking.HyperswitchClient>();
         // DIRACO 3.1 G2: reads public GitHub repository metadata for the technology registry (fixed host, no code downloaded).
         services.AddHttpClient<ArabicDiraco.Infrastructure.Technology.GitHubSourceInspector>();
         services.AddTransient<ArabicDiraco.Application.Technology.ITechnologySourceInspector>(sp => sp.GetRequiredService<ArabicDiraco.Infrastructure.Technology.GitHubSourceInspector>());

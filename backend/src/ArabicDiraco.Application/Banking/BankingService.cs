@@ -28,10 +28,15 @@ public sealed partial class BankingService
     private readonly IScreeningProvider _screening;
     private readonly IFxRateProvider _fx;
     private readonly ICardIssuingProvider _cards;
+    private readonly IHyperswitchClient? _hyperswitch;
+    private readonly HyperswitchOptions _hyperswitchOptions;
 
     public BankingService(IApplicationDbContext db, CmsAccessService access, BankLedger ledger, BankTransferEngine engine,
-        IOptions<BankingOptions> options, IKycProvider kyc, IScreeningProvider screening, IFxRateProvider fx, ICardIssuingProvider cards)
+        IOptions<BankingOptions> options, IKycProvider kyc, IScreeningProvider screening, IFxRateProvider fx, ICardIssuingProvider cards,
+        IHyperswitchClient? hyperswitch = null, IOptions<HyperswitchOptions>? hyperswitchOptions = null)
     {
+        _hyperswitch = hyperswitch;
+        _hyperswitchOptions = hyperswitchOptions?.Value ?? new HyperswitchOptions();
         _db = db;
         _access = access;
         _ledger = ledger;

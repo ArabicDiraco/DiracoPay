@@ -1,13 +1,22 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import type { PageData } from './$types';
+  import { enhance } from '$app/forms';
+  import type { ActionData, PageData } from './$types';
   import { amountText, ASSET_NAMES, dateTime, NETWORK_NAMES } from '$lib/bank';
   import BankGate from '$lib/components/bank/BankGate.svelte';
   import SalesChart from '$lib/components/bank/SalesChart.svelte';
 
   /** Sales of a business: totals per currency, sales per day, and every payment as a table, filterable by link. */
   export let data: PageData;
+  export let form: ActionData;
+
+  $: canRefund = ['owner', 'admin', 'approver'].includes($page.data.membership?.role ?? '');
+  let refunding = '';
+  const refundable = (x: { method: string; refunded?: string | null }) => x.method === 'card' && !x.refunded;
+  function confirmRefund(e: SubmitEvent, x: { amount: string; currency: string; payerName: string }) {
+    if (!confirm(`Refund ${x.amount} ${x.currency} to ${x.payerName}? The full amount goes back to their card and comes off your balance.`)) e.preventDefault();
+  }
 
   $: active = $page.data.overview?.customer.status === 'active';
   $: business = $page.data.membership?.type === 'business';
@@ -67,6 +76,8 @@
       {/if}
     </section>
 
+    {#if form && 'refunded' in form && form.refunded}<p class="alert alert--success" role="status">Refunded: {form.refunded}</p>{/if}
+    {#if form && 'message' in form && form.message}<p class="alert alert--error" role="alert">{form.message}</p>{/if}
     <section class="bk-panel rise" style="--d: 120ms" aria-labelledby="pay-title">
       <div class="top">
         <h2 id="pay-title">Payments{p ? ` (${p.total})` : ''}</h2>
@@ -80,16 +91,26 @@
       {#if p?.items.length}
         <div class="table-wrap">
           <table class="tbl">
-            <thead><tr><th scope="col">Date</th><th scope="col">Customer</th><th scope="col">Link</th><th scope="col">Paid with</th><th scope="col" class="num">Amount</th><th scope="col" class="num">You get</th></tr></thead>
+            <thead><tr><th scope="col">Date</th><th scope="col">Customer</th><th scope="col" class="lk">Link</th><th scope="col">Paid with</th><th scope="col" class="num">Amount</th><th scope="col" class="num">You get</th></tr></thead>
             <tbody>
               {#each p.items as x}
                 <tr>
-                  <td class="muted">{dateTime(x.createdAtUtc).replace(' UTC', '')}</td>
+                  <td class="muted">{#each dateTime(x.createdAtUtc).replace(' UTC', '').split(', ') as part, i}{#if i}<span class="sub">{part}</span>{:else}{part}{/if}{/each}</td>
                   <td><b>{x.payerName}</b>{#if x.payerEmail}<span class="sub">{x.payerEmail}</span>{/if}</td>
-                  <td class="ttl"><span class="one">{x.linkTitle}</span><span class="sub">{x.reference}</span></td>
+                  <td class="ttl lk"><span class="one">{x.linkTitle}</span><span class="sub">{x.reference}</span></td>
                   <td class="pw">{method(x)}{#if x.cryptoAmount}<span class="sub">{amountText(x.cryptoAmount, x.cryptoAsset ?? '')} {x.cryptoAsset}</span>{/if}</td>
                   <td class="num">{amountText(x.amount, x.currency)} {x.currency}<span class="sub">fee {amountText(x.fee, x.currency)}</span></td>
-                  <td class="num in">+{amountText(x.net, x.currency)}</td>
+                  <td class="num">
+                    {#if x.refunded}<s>+{amountText(x.net, x.currency)}</s><span class="sub">Refunded</span>
+                    {:else}<span class="in">+{amountText(x.net, x.currency)}</span>{/if}
+                    {#if canRefund && refundable(x)}
+                      <form method="POST" action="?/refund" class="refund" on:submit={(e) => confirmRefund(e, x)}
+                        use:enhance={() => { refunding = x.id; return async ({ update }) => { refunding = ''; await update({ reset: false }); }; }}>
+                        <input type="hidden" name="id" value={x.id} />
+                        <button class="link" disabled={refunding === x.id} aria-label="Refund {x.amount} {x.currency} to {x.payerName}">{refunding === x.id ? 'Refunding…' : 'Refund'}</button>
+                      </form>
+                    {/if}
+                  </td>
                 </tr>
               {/each}
             </tbody>
@@ -100,7 +121,15 @@
             <li class="bk-row">
               <span class="bk-icon" aria-hidden="true">{x.method === 'card' ? '▭' : '◈'}</span>
               <span class="bk-what"><b>{x.payerName}</b><em>{x.linkTitle} · {method(x)} · {dateTime(x.createdAtUtc)}</em></span>
-              <span class="bk-amt in">+{amountText(x.amount, x.currency)} {x.currency}</span>
+              <span class="bk-amt" class:in={!x.refunded}>{#if x.refunded}Refunded{:else}+{amountText(x.amount, x.currency)} {x.currency}{/if}
+                {#if canRefund && refundable(x)}
+                  <form method="POST" action="?/refund" class="refund" on:submit={(e) => confirmRefund(e, x)}
+                    use:enhance={() => { refunding = x.id; return async ({ update }) => { refunding = ''; await update({ reset: false }); }; }}>
+                    <input type="hidden" name="id" value={x.id} />
+                    <button class="link" disabled={refunding === x.id} aria-label="Refund {x.amount} {x.currency} to {x.payerName}">{refunding === x.id ? 'Refunding…' : 'Refund'}</button>
+                  </form>
+                {/if}
+              </span>
             </li>
           {/each}
         </ul>
@@ -132,22 +161,29 @@
 
   .table-wrap { overflow-x: auto; }
   .tbl { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-  .tbl th { padding: 0.625rem 0.75rem; text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--ad-muted); background: var(--ad-fill); white-space: nowrap; }
+  .tbl th { padding: 0.625rem; text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--ad-muted); background: var(--ad-fill); white-space: nowrap; }
   .tbl th:first-child { border-radius: 10px 0 0 10px; }
   .tbl th:last-child { border-radius: 0 10px 10px 0; }
-  .tbl td { padding: 0.75rem; border-bottom: 1px solid var(--ad-line); vertical-align: top; }
+  .tbl td { padding: 0.75rem 0.625rem; border-bottom: 1px solid var(--ad-line); vertical-align: top; }
   .tbl tr:last-child td { border-bottom: 0; }
   .tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tbl .muted { color: var(--ad-muted); white-space: nowrap; }
   .tbl .in { color: var(--ad-success); font-weight: 600; }
   .tbl .sub { display: block; font-size: 0.75rem; font-weight: 400; color: var(--ad-muted); }
-  .tbl .ttl { max-width: 11rem; }
+  .tbl .ttl { max-width: 9rem; }
   .tbl .pw { white-space: nowrap; }
+  .refund { margin-top: 0.25rem; text-align: right; }
+  .refund .link { padding: 0; border: 0; background: none; font: inherit; font-size: 0.75rem; font-weight: 600; color: var(--ad-text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .refund .link:disabled { color: var(--ad-muted); cursor: default; }
+  .tbl s { color: var(--ad-muted); font-weight: 400; }
   .tbl .one { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tbl th:first-child::after { content: ' (UTC)'; font-weight: 400; }
   .cards { display: none; }
   .pager { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1rem; font-size: 0.875rem; color: var(--ad-muted); }
 
+  @media (max-width: 1180px) {
+    .tbl .lk { display: none; }
+  }
   @media (max-width: 960px) {
     .totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

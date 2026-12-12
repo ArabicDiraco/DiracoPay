@@ -25,4 +25,19 @@ public partial class DiracoPayController
         if (KeyProblem() is { } problem) return problem;
         return StatusCode(StatusCodes.Status201Created, await banking.PayLinkAsync(code, input, ct));
     }
+
+    /// <summary>
+    /// Webhooks from the self-hosted Hyperswitch switch. Hyperswitch calls this directly, so there is no Pay site key: the
+    /// body must carry Hyperswitch's HMAC-SHA512 signature. 404 when Hyperswitch isn't switched on.
+    /// </summary>
+    [HttpPost("webhooks/hyperswitch")]
+    [TypeFilter(typeof(CmsExceptionFilter))]
+    [RequestSizeLimit(256 * 1024)]
+    public async Task<IActionResult> HyperswitchWebhook([FromServices] BankingService banking, CancellationToken ct)
+    {
+        using var buffer = new MemoryStream();
+        await Request.Body.CopyToAsync(buffer, ct);
+        var outcome = await banking.HandleHyperswitchWebhookAsync(buffer.ToArray(), Request.Headers[HyperswitchWebhooks.SignatureHeader].FirstOrDefault(), ct);
+        return Ok(new { received = true, outcome });
+    }
 }

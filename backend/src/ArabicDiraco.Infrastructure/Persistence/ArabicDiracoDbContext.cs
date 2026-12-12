@@ -151,6 +151,8 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<BankCard> BankCards => Set<BankCard>();
     public DbSet<BankPaymentLink> BankPaymentLinks => Set<BankPaymentLink>();
     public DbSet<BankLinkPayment> BankLinkPayments => Set<BankLinkPayment>();
+    public DbSet<BankLedgerExport> BankLedgerExports => Set<BankLedgerExport>();
+    public DbSet<BankProviderEvent> BankProviderEvents => Set<BankProviderEvent>();
     public DbSet<BankComplianceCase> BankComplianceCases => Set<BankComplianceCase>();
     public DbSet<BankNotification> BankNotifications => Set<BankNotification>();
 
@@ -1491,6 +1493,36 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(p => p.PayerName).HasMaxLength(140).IsRequired();
             b.Property(p => p.PayerEmail).HasMaxLength(254);
             b.Property(p => p.IdempotencyKey).HasMaxLength(100).IsRequired();
+        });
+
+        modelBuilder.Entity<BankLinkPayment>(b =>
+        {
+            b.Property(p => p.Provider).HasMaxLength(20).IsRequired().HasDefaultValue("sandbox");
+            b.Property(p => p.ProviderStatus).HasMaxLength(40);
+            b.Property(p => p.RefundReference).HasMaxLength(20);
+            b.Property(p => p.RefundProviderReference).HasMaxLength(100);
+            b.HasIndex(p => p.ProviderReference);
+        });
+
+        modelBuilder.Entity<BankLedgerExport>(b =>
+        {
+            b.HasIndex(e => e.TransactionId).IsUnique();
+            b.HasIndex(e => new { e.Status, e.NextAttemptAtUtc });
+            b.HasOne<BankTransaction>().WithMany().HasForeignKey(e => e.TransactionId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(e => e.Status).HasMaxLength(10).IsRequired();
+            b.Property(e => e.LastError).HasMaxLength(500);
+            b.Property(e => e.RemoteId).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<BankProviderEvent>(b =>
+        {
+            b.HasIndex(e => new { e.Provider, e.EventId }).IsUnique();
+            b.Property(e => e.Provider).HasMaxLength(20).IsRequired();
+            b.Property(e => e.EventId).HasMaxLength(100).IsRequired();
+            b.Property(e => e.EventType).HasMaxLength(60).IsRequired();
+            b.Property(e => e.ObjectId).HasMaxLength(100);
+            b.Property(e => e.ObjectStatus).HasMaxLength(40);
+            b.Property(e => e.Outcome).HasMaxLength(20).IsRequired();
         });
 
         modelBuilder.Entity<BankCard>(b =>

@@ -357,4 +357,44 @@ public class BankLinkPayment : BaseEntity
     public string? PayerEmail { get; set; }
     /// <summary>The Pay site's key for this payment, so a double click never pays twice. Unique.</summary>
     public string IdempotencyKey { get; set; } = string.Empty;
+    /// <summary>Who processed it: <c>sandbox</c> (simulated inside DIRACO) or <c>hyperswitch</c> (the self-hosted payment switch).</summary>
+    public string Provider { get; set; } = "sandbox";
+    /// <summary>The provider's last known status of the payment (succeeded, refunded, ...).</summary>
+    public string? ProviderStatus { get; set; }
+    /// <summary>Refund: how much went back to the payer, the refund's reference and ledger transaction.</summary>
+    public long RefundedMinor { get; set; }
+    public string? RefundReference { get; set; }
+    public string? RefundProviderReference { get; set; }
+    public Guid? RefundTransactionId { get; set; }
+    public DateTime? RefundedAtUtc { get; set; }
+}
+
+/// <summary>
+/// One ledger transaction copied to the outside ledger (Formance). DIRACO's own ledger stays the book of record; the copy
+/// is checked against it. One row per transaction; a failed copy is retried.
+/// </summary>
+public class BankLedgerExport : BaseEntity
+{
+    public Guid TransactionId { get; set; }
+    /// <summary>sent or failed.</summary>
+    public string Status { get; set; } = "sent";
+    public int Attempts { get; set; }
+    public string? LastError { get; set; }
+    /// <summary>The outside ledger's id for the copy.</summary>
+    public string? RemoteId { get; set; }
+    public DateTime? SentAtUtc { get; set; }
+    public DateTime? NextAttemptAtUtc { get; set; }
+}
+
+/// <summary>A signed event from a payment provider (Hyperswitch webhook), kept once per provider event id.</summary>
+public class BankProviderEvent : BaseEntity
+{
+    public string Provider { get; set; } = "hyperswitch";
+    public string EventId { get; set; } = string.Empty;
+    public string EventType { get; set; } = string.Empty;
+    /// <summary>The provider's payment or refund id the event is about.</summary>
+    public string? ObjectId { get; set; }
+    public string? ObjectStatus { get; set; }
+    /// <summary>What DIRACO did with it: matched, unmatched or ignored.</summary>
+    public string Outcome { get; set; } = "unmatched";
 }

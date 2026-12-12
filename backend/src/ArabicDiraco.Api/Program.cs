@@ -64,6 +64,16 @@ try
         builder.Configuration.GetSection(ArabicDiraco.Application.Banking.BankingOptions.SectionName));
     ArabicDiraco.Application.Banking.BankingRegistration.AddBanking(builder.Services,
         builder.Configuration[$"{ArabicDiraco.Application.Banking.BankingOptions.SectionName}:Mode"]);
+    builder.Services.Configure<ArabicDiraco.Application.Banking.FormanceOptions>(
+        builder.Configuration.GetSection(ArabicDiraco.Application.Banking.FormanceOptions.SectionName));
+    {
+        // Refuse to start with unusable Hyperswitch settings (for example a live key while banking is a sandbox).
+        var bankingMode = builder.Configuration[$"{ArabicDiraco.Application.Banking.BankingOptions.SectionName}:Mode"] ?? ArabicDiraco.Application.Banking.BankingOptions.SandboxMode;
+        builder.Services.AddOptions<ArabicDiraco.Application.Banking.HyperswitchOptions>()
+            .Bind(builder.Configuration.GetSection(ArabicDiraco.Application.Banking.HyperswitchOptions.SectionName))
+            .Validate(o => o.Problem(bankingMode) is null, "Banking:Hyperswitch settings can't be used: check Enabled, BaseUrl, ApiKey (sandbox key) and WebhookKey.")
+            .ValidateOnStart();
+    }
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddSingleton<IContentRealtimePublisher, SignalRContentRealtimePublisher>();
 
@@ -247,6 +257,7 @@ try
     builder.Services.AddHostedService<AuditChainWorker>();
     builder.Services.AddHostedService<ProductDomainCheckWorker>();
     builder.Services.AddHostedService<BrokerageMarketWorker>();
+    builder.Services.AddHostedService<LedgerMirrorWorker>();
     // Requests refused by the role policies are recorded as security events in the audit trail.
     builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, ArabicDiraco.Api.Controllers.v1.AuditingAuthorizationResultHandler>();
 
