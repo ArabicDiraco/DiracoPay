@@ -3,7 +3,7 @@ import { env } from '$env/dynamic/private';
 import type { Cookies } from '@sveltejs/kit';
 import type { PayUser } from '$lib/server/authFlow';
 import { backend } from '$lib/server/store';
-import type { BankAccount, BankActivity, BankCard, BankCustomer, BankMembership, BankOverview, BankReceive, BankTransfer, BankQuote, BankBeneficiary, BankPage,
+import type { BankAccount, BankActivity, BankCard, BankCustomer, BankMembership, BankOverview, BankReceive, BankTransfer, BankQuote, BankBeneficiary, BankPage, BankStatement,
   BankMember, BankPaymentLink, BankSales, BankLinkPayment, PublicLink, LinkReceipt } from '$lib/bank';
 
 /**
@@ -83,6 +83,20 @@ async function call<T>(user: PayUser, path: string, init: RequestInit = {}, retr
   return answer<T>(res);
 }
 
+/** A call whose answer is a file (text) rather than JSON, such as a CSV statement. */
+async function callText(user: PayUser, path: string, retried = false): Promise<string> {
+  const t = await token(user, retried);
+  let res: Response;
+  try {
+    res = await fetch(apiUrl() + '/api/v1/banking' + path, { headers: { accept: 'text/csv', authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch {
+    throw new BankError(503, 'Diraco Pay can’t be reached right now. Please try again in a moment.');
+  }
+  if (res.status === 401 && !retried) return callText(user, path, true);
+  if (!res.ok) await answer<never>(res);
+  return res.text();
+}
+
 /** The body of a backend answer, or a BankError with the message and the per-field errors it gave. */
 async function answer<T>(res: Response): Promise<T> {
   const text = await res.text();
@@ -148,6 +162,11 @@ export const bank = {
     call<BankQuote>(u, `/customers/${ref(r)}/quotes`, post({ sellCurrency, buyCurrency, sellAmount })),
   transfer: (u: PayUser, r: string, input: Record<string, unknown>, idempotencyKey?: string) =>
     call<BankTransfer>(u, `/customers/${ref(r)}/transfers`, post({ ...input, idempotencyKey: idempotencyKey || randomUUID() })),
+  statement: (u: PayUser, r: string, accountId: string, from?: string, to?: string) =>
+    call<BankStatement>(u, `/customers/${ref(r)}/accounts/${ref(accountId)}/statement?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`),
+  /** The statement of one account for a period as a CSV file, for downloading. */
+  statementCsv: (u: PayUser, r: string, accountId: string, from: string, to: string) =>
+    callText(u, `/customers/${ref(r)}/accounts/${ref(accountId)}/statement?${new URLSearchParams({ from, to, format: 'csv' })}`),
   transfers: (u: PayUser, r: string) => call<BankPage<BankTransfer>>(u, `/customers/${ref(r)}/transfers?page=1&pageSize=50`),
   transferById: (u: PayUser, r: string, id: string) => call<BankTransfer>(u, `/customers/${ref(r)}/transfers/${ref(id)}`),
   cards: (u: PayUser, r: string) => call<BankCard[]>(u, `/customers/${ref(r)}/cards`),
