@@ -5,14 +5,12 @@
 
   /**
    * Shell for every dashboard page (the Diraco Pay banking app), in two shapes:
-   * - Personal: a header band with who you are and the Personal / Business switch, then a row of tabs, then the page
-   *   at full width (a card-account home, built like the big card issuers' account pages).
+   * - Personal: one row with the tabs on the left and the Personal / Business switch on the right, then the page at full
+   *   width. Who you are and your customer number are in the avatar menu at the top right.
    * - Business: a side menu with the business, the switch and the business menu (Home, Get paid, Sales …), with the
    *   page next to it (a merchant back office).
    * On tablets and phones both menus become one sideways-scrolling row of tabs above the page.
    */
-  $: user = $page.data.user;
-  $: firstName = (user?.displayName ?? '').split(' ')[0] || 'there';
   $: path = $page.url.pathname;
   $: membership = $page.data.membership;
   $: business = membership?.type === 'business';
@@ -83,23 +81,15 @@
 {:else}
   <div class="dash-bg">
     <header class="head">
-      <div class="container head-top">
-        <div class="who">
-          {#if user?.avatarUrl}
-            <img src={user.avatarUrl} alt="" class="avatar" />
-          {:else}
-            <span class="avatar initials" aria-hidden="true">{firstName.charAt(0).toUpperCase()}</span>
-          {/if}
-          <span class="who-text"><b>{user?.displayName}</b><em>{membership ? `Personal account · ${membership.reference}` : user?.email}</em></span>
-        </div>
-        <AccountSwitch />
+      <div class="container head-row">
+        <nav class="head-tabs" aria-label="Account menu">
+          {#each personal as item}
+            {@const active = isActive(item.href, path)}
+            <a href={item.href} class:active aria-current={active ? 'page' : undefined}>{item.label}</a>
+          {/each}
+        </nav>
+        <div class="head-switch"><AccountSwitch dense /></div>
       </div>
-      <nav class="container head-tabs" aria-label="Account menu">
-        {#each personal as item}
-          {@const active = isActive(item.href, path)}
-          <a href={item.href} class:active aria-current={active ? 'page' : undefined}>{item.label}</a>
-        {/each}
-      </nav>
     </header>
     <div class="container page wide"><slot /></div>
   </div>
@@ -109,7 +99,7 @@
   .dash-bg { flex: 1; background: #ffffff; }
 
   .avatar { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; object-fit: cover; }
-  .initials, .biz-mark { display: grid; place-items: center; background: var(--ad-ink); color: #ffffff; font-family: var(--ad-heading-font); font-weight: 600; }
+  .biz-mark { display: grid; place-items: center; background: var(--ad-ink); color: #ffffff; font-family: var(--ad-heading-font); font-weight: 600; }
   .biz-mark { border-radius: 0.75rem; }
   .who { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
   .who-text { display: grid; min-width: 0; font-size: 0.875rem; }
@@ -119,11 +109,11 @@
 
   /* ---------- Personal: header band with tabs ---------- */
   .head { background: #ffffff; border-bottom: 1px solid var(--ad-line); }
-  .head-top { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding-block: 1.5rem 1.25rem; }
-  .head-top .who-text b { font-family: var(--ad-heading-font); font-size: 1.125rem; letter-spacing: -0.015em; }
-  .head-tabs { display: flex; gap: 2rem; overflow-x: auto; scrollbar-width: none; }
+  .head-row { display: flex; align-items: center; gap: 1.5rem; }
+  .head-tabs { display: flex; flex: 1 1 auto; min-width: 0; gap: 2rem; overflow-x: auto; scrollbar-width: none; }
+  .head-switch { flex: none; max-width: 50%; }
   .head-tabs::-webkit-scrollbar { display: none; }
-  .head-tabs a { flex: none; padding: 0.75rem 0 0.875rem; border-bottom: 2px solid transparent; font-size: 0.9375rem; font-weight: 600; color: var(--ad-muted); text-decoration: none; white-space: nowrap; }
+  .head-tabs a { flex: none; padding: 1.125rem 0 1rem; border-bottom: 2px solid transparent; font-size: 0.9375rem; font-weight: 600; color: var(--ad-muted); text-decoration: none; white-space: nowrap; }
   .head-tabs a:hover { color: var(--ad-ink); }
   .head-tabs a.active { border-bottom-color: var(--ad-ink); color: var(--ad-ink); }
   .wide { padding-block: 2rem 4rem; }
@@ -151,14 +141,12 @@
     .tabs .side-link { flex: 1 0 auto; justify-content: center; width: auto; border-radius: 999px; font-size: 0.875rem; }
     .tabs .side-link.active { background: var(--ad-ink); color: #ffffff; }
     .tabs .side-link.active svg { color: #ffffff; }
-    .head-top { flex-wrap: wrap; gap: 0.875rem; padding-block: 1.25rem 0.75rem; }
+    .head-row { gap: 1rem; }
     .head-tabs { gap: 1.5rem; }
   }
 
   @media (max-width: 640px) {
     .tabs .side-link svg { display: none; }
-    .head-top .who { display: none; }
-    .head-top { padding-top: 1rem; }
     .wide { padding-top: 1.5rem; }
   }
 </style>

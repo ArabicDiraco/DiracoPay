@@ -8,6 +8,8 @@
    * to open one.
    */
   export let compact = false;
+  /** On the personal tab row: on phones only the icons show (names stay for screen readers and as a tooltip). */
+  export let dense = false;
   $: list = (($page.data.memberships ?? []) as BankMembership[]).filter((m) => m.status !== 'closed');
   $: current = $page.data.membership?.reference as string | undefined;
   $: hasBusiness = list.some((m) => m.type === 'business');
@@ -15,18 +17,18 @@
 </script>
 
 {#if list.length}
-  <div class="sw" class:compact role="group" aria-label="Account">
+  <div class="sw" class:compact class:dense role="group" aria-label="Account">
     {#each list as m}
       <form method="POST" action="/dashboard/switch">
         <input type="hidden" name="customer" value={m.reference} />
         <button class:on={m.reference === current} aria-pressed={m.reference === current} title={m.type === 'business' ? `Business · ${m.displayName}` : 'Personal'}>
           <span class="dot" class:biz={m.type === 'business'} aria-hidden="true">{m.type === 'business' ? m.displayName.charAt(0).toUpperCase() : ''}</span>
-          {label(m)}
+          <span class="lbl">{label(m)}</span>
         </button>
       </form>
     {/each}
     {#if !hasBusiness}
-      <a href="/dashboard/business" class="add">+ Business</a>
+      <a href="/dashboard/business" class="add" title="Open a business account">+ <span class="lbl">Business</span></a>
     {/if}
   </div>
 {/if}
@@ -45,4 +47,10 @@
   /* in the business sidebar: one row per account, so any number of businesses fits */
   .compact { display: grid; width: 100%; border-radius: 14px; }
   .compact button, .compact .add { max-width: none; width: 100%; justify-content: start; border-radius: 10px; }
+  .lbl { overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 640px) {
+    .dense button { padding: 0.3125rem; }
+    .dense .add { padding: 0.3125rem 0.625rem; }
+    .dense .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  }
 </style>

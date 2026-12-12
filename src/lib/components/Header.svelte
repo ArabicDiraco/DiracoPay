@@ -59,6 +59,7 @@
             <div class="dropdown-head">
               <strong>{user.displayName}</strong>
               <span>{user.email}</span>
+              {#if $page.data.membership}<span class="acct">{$page.data.membership.type === 'business' ? $page.data.membership.displayName : 'Personal account'} · <span class="ref">{$page.data.membership.reference}</span></span>{/if}
             </div>
             <a href="/dashboard" class="dropdown-item" role="menuitem">Dashboard</a>
             <a href="/payments" class="dropdown-item" role="menuitem">My payments</a>
@@ -226,6 +227,10 @@
   .dropdown-head span {
     font-size: 0.8125rem;
     color: var(--ad-muted);
+  }
+
+  .dropdown-head .ref {
+    white-space: nowrap;
   }
 
   .dropdown-item {
