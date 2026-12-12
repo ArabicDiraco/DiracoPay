@@ -79,3 +79,10 @@ Existing endpoints: summary; customers, accounts and status; KYC/KYB and monitor
 | `Banking__Formance__IntervalSeconds`, `BatchSize` | `10`, `100` | How often and how many to copy |
 
 The banking API in more detail: [`backend/docs/banking/API.md`](backend/docs/banking/API.md).
+
+## DIRO payment platform (`/api/v1/diro`)
+
+Payments through Mollie and Stripe (iDEAL, Wero via Mollie, Bancontact, cards, Apple Pay, Google Pay) with merchant API
+keys, signed webhooks, payment links and requests, and an append-only memo ledger. Full reference, architecture,
+deployment and security notes: `DiracoDiro/docs/DIRO_*.md` (repository ArabicDiraco/DiracoDiro). Dashboard:
+`/dashboard/online`; staff operations: `/admin`.

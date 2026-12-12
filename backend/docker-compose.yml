@@ -64,6 +64,20 @@ services:
       Banking__Checkout__Stripe__Enabled: "${STRIPE_ENABLED:-false}"
       Banking__Checkout__Stripe__SecretKey: "${STRIPE_SECRET_KEY:-}"
       Banking__Checkout__Stripe__WebhookSecret: "${STRIPE_WEBHOOK_SECRET:-}"
+      # DIRO payment platform (/api/v1/diro): Mollie and Stripe TEST keys only until Diro__LiveApproved is set,
+      # which needs the licences and the providers' live approvals (see DiracoDiro/docs/DIRO_DEPLOYMENT.md).
+      Diro__EncryptionKey: "${DIRO_ENCRYPTION_KEY:-}"
+      Diro__CheckoutBaseUrl: "${DIRO_URL:-http://localhost:3006}"
+      Diro__PublicApiBaseUrl: "${API_PUBLIC_URL:-}"
+      Diro__LiveApproved: "false"
+      Diro__LivePeerToPeerApproved: "false"
+      Diro__Mollie__TestApiKey: "${DIRO_MOLLIE_TEST_API_KEY:-}"
+      Diro__Stripe__TestSecretKey: "${DIRO_STRIPE_TEST_SECRET_KEY:-}"
+      Diro__Stripe__TestPublishableKey: "${DIRO_STRIPE_TEST_PUBLISHABLE_KEY:-}"
+      Diro__Stripe__TestWebhookSecret: "${DIRO_STRIPE_TEST_WEBHOOK_SECRET:-}"
+      Diro__Wero__Route: "mollie"
+      # Local only: lets merchant webhooks reach http://localhost endpoints. Ignored in Production.
+      Diro__AllowPrivateWebhookTargets: "${DIRO_ALLOW_PRIVATE_WEBHOOKS:-false}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
