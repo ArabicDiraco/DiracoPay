@@ -38,7 +38,7 @@
   .sw button, .add { display: inline-flex; align-items: center; gap: 0.5rem; flex: none; max-width: 14rem; padding: 0.4375rem 0.875rem 0.4375rem 0.5rem; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 0.8125rem; font-weight: 600; color: var(--ad-muted); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
   .add { padding-left: 0.875rem; }
   .sw button:hover, .add:hover { color: var(--ad-ink); }
-  .sw button.on { background: #ffffff; color: var(--ad-ink); box-shadow: var(--shadow-md); }
+  .sw button.on { background: #ffffff; color: var(--ad-ink); outline: 1px solid var(--ad-border); outline-offset: -1px; }
   .dot { display: inline-grid; place-items: center; flex: none; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--ad-ink); color: #ffffff; font-size: 0.625rem; font-weight: 800; }
   .dot:not(.biz)::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #ffffff; }
   .dot.biz { border-radius: 0.375rem; }

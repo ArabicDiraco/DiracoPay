@@ -64,7 +64,6 @@
         <div class="phone-top"><span>9:41</span><span class="island"></span><span class="bars"></span></div>
         <div class="pay-card">
           <img src="/brand/arabic-diraco-logo.svg" alt="" class="pay-card-logo" />
-          <div class="pay-card-lines"></div>
           <div class="pay-card-foot">
             <span class="pay-card-label">Invoice INV-2026-0142</span>
             <span class="pay-card-amount">€ 1,250.00</span>
@@ -217,6 +216,7 @@
     min-height: 32rem;
     padding: 0 var(--gutter);
     background: var(--ad-band);
+    border-bottom: 1px solid var(--ad-line);
     overflow: hidden;
   }
 
@@ -276,7 +276,6 @@
     background: #ffffff;
     border: 1px solid #dedfe3;
     border-bottom: 0;
-    box-shadow: var(--shadow-lg), inset 0 0 0 6px #f7f7f9;
     margin-bottom: -1px;
   }
 
@@ -324,14 +323,6 @@
     padding: 0.25rem 0.5rem;
     border-radius: var(--radius-sm);
     background: #ffffff;
-  }
-
-  /* soft contour lines, like the card artwork in the reference */
-  .pay-card-lines {
-    position: absolute;
-    inset: 0;
-    background: repeating-radial-gradient(ellipse at 70% 40%, rgba(255, 255, 255, 0.09) 0 1px, transparent 1px 7px);
-    mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
   }
 
   .pay-card-foot {
@@ -498,9 +489,8 @@
     height: 19rem;
   }
 
-  /* previews fade out at the bottom like the reference */
   .demo-fade {
-    mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+    overflow: hidden;
   }
 
   .demo-list {
@@ -581,7 +571,6 @@
     align-self: flex-start;
     background: #ffffff;
     border: 1px solid var(--ad-card-line);
-    box-shadow: var(--shadow-md);
     color: var(--ad-text);
   }
 
@@ -616,7 +605,7 @@
     height: 27rem;
     padding-top: 2.5rem;
     border-radius: var(--radius-xl);
-    background: var(--ad-band);
+    background: var(--ad-fill);
     border: 1px solid var(--ad-card-line);
     overflow: hidden;
   }
@@ -626,7 +615,7 @@
     padding: 0.75rem 1.25rem;
     border-radius: 1.75rem 1.75rem 0 0;
     background: #ffffff;
-    box-shadow: var(--shadow-md);
+    border: 1px solid var(--ad-border);
     text-align: center;
   }
 
@@ -737,7 +726,7 @@
     padding: 1rem 1.25rem;
     border-radius: var(--radius-lg);
     background: #ffffff;
-    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--ad-border);
     font-size: 0.875rem;
     white-space: nowrap;
     color: var(--ad-ink);

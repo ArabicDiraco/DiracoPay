@@ -226,7 +226,7 @@
     padding: 0 2.5rem 0 2.625rem;
     border: 1px solid transparent;
     border-radius: 0.375rem;
-    background: var(--ad-band);
+    background: var(--ad-fill);
     color: var(--ad-text);
     font: inherit;
     font-size: 0.9375rem;
@@ -242,7 +242,7 @@
     outline: none;
     background: #ffffff;
     border-color: var(--ad-palm);
-    box-shadow: 0 0 0 3px rgba(77, 116, 164, 0.18);
+    border-color: var(--ad-ink);
   }
 
   input::-webkit-search-decoration,
@@ -279,7 +279,7 @@
     padding: 0.5rem;
     border-radius: 1rem;
     background: #ffffff;
-    box-shadow: 0 18px 48px rgba(16, 18, 24, 0.18), 0 2px 6px rgba(16, 18, 24, 0.08);
+    border: 1px solid var(--ad-border);
   }
 
   .ss-head {
@@ -304,7 +304,7 @@
 
   .ss-row.active,
   .ss-all.active {
-    background: var(--ad-band, #f1f3f5);
+    background: var(--ad-fill);
   }
 
   .ss-main {
@@ -358,7 +358,7 @@
     width: 2.25rem;
     height: 2.25rem;
     border-radius: 0.625rem;
-    background: var(--ad-band, #f1f3f5);
+    background: var(--ad-fill);
     color: var(--ad-navy);
     overflow: hidden;
   }

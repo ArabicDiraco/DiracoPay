@@ -87,7 +87,7 @@
   .tick { font-size: 11px; fill: var(--ad-muted); font-family: var(--font-sans); }
   .tick.today { fill: var(--ad-ink); font-weight: 600; }
   .val { font-size: 11px; font-weight: 600; fill: var(--ad-text); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
-  .tip { position: absolute; transform: translate(-50%, calc(-100% - 10px)); display: grid; gap: 0.125rem; padding: 0.5rem 0.75rem; border-radius: 10px; background: #ffffff; box-shadow: var(--shadow-lg); font-size: 0.75rem; color: var(--ad-muted); white-space: nowrap; pointer-events: none; }
+  .tip { position: absolute; transform: translate(-50%, calc(-100% - 10px)); display: grid; gap: 0.125rem; padding: 0.5rem 0.75rem; border-radius: 10px; background: #ffffff; border: 1px solid var(--ad-border); font-size: 0.75rem; color: var(--ad-muted); white-space: nowrap; pointer-events: none; }
   .tip b { font-size: 0.875rem; color: var(--ad-ink); font-variant-numeric: tabular-nums; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

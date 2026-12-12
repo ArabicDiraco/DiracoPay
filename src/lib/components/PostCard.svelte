@@ -39,7 +39,7 @@
     background: #ffffff;
     border: 1px solid var(--ad-card-line);
     overflow: hidden;
-    transition: box-shadow 0.2s ease;
+    transition: border-color 0.2s ease;
   }
 
   .cover.dark {
@@ -75,7 +75,7 @@
   .r2 { width: 45%; aspect-ratio: 1; }
 
   .post:hover .cover {
-    box-shadow: var(--shadow-lg);
+    border-color: var(--ad-border-strong);
   }
 
   .post:hover h3 {
@@ -88,7 +88,7 @@
   }
 
   .post:focus-visible .cover {
-    box-shadow: 0 0 0 4px rgba(18, 20, 23, 0.16);
+    outline: 2px solid var(--ad-ink); outline-offset: 2px;
   }
 
   h3 {

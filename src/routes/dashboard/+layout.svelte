@@ -118,7 +118,7 @@
   .page { min-width: 0; }
 
   /* ---------- Personal: header band with tabs ---------- */
-  .head { background: var(--ad-band); }
+  .head { background: #ffffff; border-bottom: 1px solid var(--ad-line); }
   .head-top { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding-block: 1.5rem 1.25rem; }
   .head-top .who-text b { font-family: var(--ad-heading-font); font-size: 1.125rem; letter-spacing: -0.015em; }
   .head-tabs { display: flex; gap: 2rem; overflow-x: auto; scrollbar-width: none; }
@@ -130,7 +130,7 @@
 
   /* ---------- Business: side menu ---------- */
   .biz { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 2.5rem; padding-block: 2rem 4rem; }
-  .side { position: sticky; top: 6rem; align-self: start; display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 0.75rem; border-radius: var(--radius-xl); background: #ffffff; box-shadow: var(--shadow-md); }
+  .side { position: sticky; top: 6rem; align-self: start; display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 0.75rem; border-radius: var(--radius-xl); background: #ffffff; border: 1px solid var(--ad-border); }
   .side .who { padding: 0 0.5rem; }
   .side-switch { padding: 0 0.25rem; }
   .tabs, .more { display: grid; gap: 0.125rem; }
@@ -143,7 +143,7 @@
 
   @media (max-width: 960px) {
     .biz { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding-top: 1.25rem; }
-    .side { position: static; padding: 0; background: none; box-shadow: none; gap: 0.75rem; }
+    .side { position: static; padding: 0; background: none; border: 0; gap: 0.75rem; }
     .side .who, .more { display: none; }
     .side-switch { padding: 0; }
     .tabs { display: flex; gap: 0.25rem; padding: 0.25rem; border-radius: 999px; background: var(--ad-fill); overflow-x: auto; scrollbar-width: none; }

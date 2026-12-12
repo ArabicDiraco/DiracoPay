@@ -137,7 +137,7 @@
   .opt input { margin-top: 0.25rem; accent-color: var(--ad-ink); }
   .opt span { display: grid; }
   .opt em { font-style: normal; font-size: 0.8125rem; color: var(--ad-muted); }
-  .opt:has(input:checked) { background: #ffffff; box-shadow: 0 0 0 2px var(--ad-ink); }
+  .opt:has(input:checked) { background: #ffffff; outline: 2px solid var(--ad-ink); outline-offset: -2px; }
   .side { display: grid; gap: 0.875rem; align-content: start; }
   .side h2, .side p { margin: 0; }
   .side > p { color: var(--ad-muted); font-size: 0.9375rem; }

@@ -120,7 +120,6 @@
     border-bottom: 0;
     border-radius: 2.5rem 2.5rem 0 0;
     background: #ffffff;
-    box-shadow: 0 0 0 1px var(--ad-card-line), var(--shadow-lg);
     font-size: 0.75rem;
     color: var(--ad-ink);
   }
@@ -162,7 +161,7 @@
     margin-bottom: 0.5rem;
     padding: 0.5rem 0.625rem;
     border-radius: 6px;
-    background: var(--ad-band);
+    background: var(--ad-fill);
     color: var(--ad-muted);
   }
 
@@ -207,7 +206,7 @@
     padding: 0.75rem 1.125rem;
     border-radius: 999px;
     background: #ffffff;
-    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--ad-border);
     font-size: 0.875rem;
     font-weight: 500;
     white-space: nowrap;
@@ -249,7 +248,7 @@
     gap: 0.5rem;
     padding: 0.625rem 0.875rem;
     border-radius: 6px;
-    background: var(--ad-band);
+    background: var(--ad-fill);
     font-size: 0.875rem;
     color: var(--ad-ink);
   }
@@ -259,7 +258,7 @@
     padding: 0.75rem;
     border-radius: 1rem;
     background: #ffffff;
-    box-shadow: 0 18px 48px rgba(16, 18, 24, 0.12), 0 2px 6px rgba(16, 18, 24, 0.06);
+    border: 1px solid var(--ad-border);
   }
 
   .mock-kicker {
@@ -277,7 +276,7 @@
     align-items: center;
     padding: 0.5rem;
     border-radius: 0.75rem;
-    background: var(--ad-band);
+    background: var(--ad-fill);
     font-size: 0.8125rem;
   }
 
@@ -316,7 +315,7 @@
 
   .mock-home .app {
     overflow: hidden;
-    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--ad-border);
     transform: scale(1.15);
   }
 

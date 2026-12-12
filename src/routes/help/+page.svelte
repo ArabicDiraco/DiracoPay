@@ -51,7 +51,7 @@
   }
 
   details.card:target {
-    box-shadow: var(--shadow-lg);
+    border-color: var(--ad-border-strong);
   }
 
   summary {

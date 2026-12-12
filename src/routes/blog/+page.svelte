@@ -43,6 +43,7 @@
 
   .blog-head {
     background: var(--ad-band);
+    border-bottom: 1px solid var(--ad-line);
   }
 
   .grid-wrap {

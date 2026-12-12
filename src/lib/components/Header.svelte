@@ -83,8 +83,7 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(8px);
+    background: #ffffff;
     border-bottom: 1px solid var(--ad-line);
   }
 
@@ -195,8 +194,8 @@
   }
 
   .user-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 4px rgba(18, 20, 23, 0.12);
+    outline: 2px solid var(--ad-ink);
+    outline-offset: 2px;
   }
 
   .dropdown {
@@ -209,7 +208,6 @@
     background: #ffffff;
     border: 1px solid var(--ad-card-line);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
   }
 
   .dropdown-head {
@@ -250,7 +248,7 @@
 
   .dropdown-item:hover,
   .dropdown-item.current {
-    background: var(--ad-band);
+    background: var(--ad-fill);
   }
 
   @media (max-width: 860px) {

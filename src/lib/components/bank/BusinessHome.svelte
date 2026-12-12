@@ -142,7 +142,7 @@
 
 <style>
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-  .kpi { display: grid; gap: 0.25rem; align-content: start; padding: 1.125rem 1.25rem; border-radius: var(--radius-lg); background: #ffffff; box-shadow: var(--shadow-md); min-width: 0; }
+  .kpi { display: grid; gap: 0.25rem; align-content: start; padding: 1.125rem 1.25rem; border-radius: var(--radius-lg); background: #ffffff; border: 1px solid var(--ad-border); min-width: 0; }
   .kpi span { font-size: 0.8125rem; color: var(--ad-muted); }
   .kpi b { font-family: var(--ad-heading-font); font-size: clamp(1.25rem, 1.9vw, 1.5rem); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .kpi small { font-size: 0.8125rem; font-weight: 600; color: var(--ad-muted); letter-spacing: 0; }
@@ -160,12 +160,12 @@
   .sub { margin: 0.25rem 0 0.75rem; font-size: 0.8125rem; color: var(--ad-muted); }
   .count { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; margin-left: 0.375rem; padding: 0 0.375rem; border-radius: 999px; background: var(--ad-notice-bg); color: #5b4a2c; font-size: 0.75rem; vertical-align: 0.125rem; }
 
-  .getpaid { display: grid; gap: 0.875rem; padding: 1.5rem; border-radius: var(--radius-xl); background: var(--ad-band); }
+  .getpaid { display: grid; gap: 0.875rem; padding: 1.5rem; border-radius: var(--radius-xl); background: #ffffff; border: 1px solid var(--ad-border); }
   .getpaid h2 { margin: 0; font-size: 1.125rem; }
   .getpaid > p { margin: 0; font-size: 0.875rem; color: var(--ad-muted); }
   .gp-actions { display: grid; gap: 0.75rem; }
-  .gp { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 0.75rem; align-items: center; padding: 0.875rem 1rem; border-radius: var(--radius-lg); background: #ffffff; color: var(--ad-ink); text-decoration: none; box-shadow: var(--shadow-md); }
-  .gp:hover { box-shadow: var(--shadow-lg); }
+  .gp { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 0.75rem; align-items: center; padding: 0.875rem 1rem; border-radius: var(--radius-lg); background: #ffffff; color: var(--ad-ink); text-decoration: none; border: 1px solid var(--ad-border); }
+  .gp:hover { border-color: var(--ad-border-strong); }
   .gp span { grid-row: span 2; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 12px; background: var(--ad-fill); font-size: 1.125rem; }
   .gp b { font-size: 0.9375rem; }
   .gp em { font-style: normal; font-size: 0.8125rem; color: var(--ad-muted); }

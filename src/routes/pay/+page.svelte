@@ -106,7 +106,8 @@
     height: 34rem;
     padding-top: 2.5rem;
     border-radius: var(--radius-xl);
-    background: var(--ad-fill);
+    background: #ffffff;
+    border: 1px solid var(--ad-border);
     overflow: hidden;
   }
 
@@ -118,7 +119,6 @@
     border-bottom: 0;
     border-radius: 2.5rem 2.5rem 0 0;
     background: #ffffff;
-    box-shadow: 0 0 0 1px var(--ad-card-line), var(--shadow-lg);
     font-size: 0.75rem;
     color: var(--ad-ink);
   }
@@ -242,7 +242,7 @@
     padding: 0.75rem 1.125rem;
     border-radius: 999px;
     background: #ffffff;
-    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--ad-border);
     font-size: 0.875rem;
     font-weight: 500;
     white-space: nowrap;
@@ -360,7 +360,6 @@
     border: 1px solid var(--ad-card-line);
     border-radius: 16px;
     background: #ffffff;
-    box-shadow: var(--shadow-md);
   }
 
   .mock-receipt b {

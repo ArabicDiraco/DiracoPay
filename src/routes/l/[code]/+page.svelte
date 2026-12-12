@@ -130,12 +130,12 @@
 
 <style>
   .wrap { display: grid; justify-items: center; padding-block: 2.5rem 4rem; }
-  .card { display: grid; gap: 1.25rem; width: 100%; max-width: 30rem; padding: 2rem; border-radius: var(--radius-xl); background: #ffffff; box-shadow: var(--shadow-lg); }
+  .card { display: grid; gap: 1.25rem; width: 100%; max-width: 30rem; padding: 2rem; border-radius: var(--radius-xl); background: #ffffff; border: 1px solid var(--ad-border); }
   .biz { display: flex; align-items: center; gap: 0.875rem; }
   .mark { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 14px; background: var(--ad-ink); color: #ffffff; font-family: var(--ad-heading-font); font-size: 1.25rem; font-weight: 700; }
   .eyebrow { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ad-muted); }
   h1 { margin: 0; font-size: 1.375rem; letter-spacing: -0.02em; }
-  .what { padding: 1.25rem; border-radius: var(--radius-lg); background: var(--ad-band); }
+  .what { padding: 1.25rem; border-radius: var(--radius-lg); background: #ffffff; border: 1px solid var(--ad-border); }
   .what h2 { margin: 0; font-size: 1.0625rem; }
   .what p { margin: 0.375rem 0 0; color: var(--ad-muted); font-size: 0.9375rem; }
   .big { margin: 0.75rem 0 0 !important; font-family: var(--ad-heading-font); font-size: 2.25rem !important; font-weight: 700; letter-spacing: -0.03em; color: var(--ad-ink) !important; font-variant-numeric: tabular-nums; }
@@ -150,12 +150,12 @@
   .done { display: grid; gap: 0.75rem; justify-items: center; text-align: center; }
   .done h2 { margin: 0; }
   .done .big { margin: 0 !important; }
-  .done .bk-kv { width: 100%; text-align: left; padding: 1rem; border-radius: var(--radius-lg); background: var(--ad-band); }
+  .done .bk-kv { width: 100%; text-align: left; padding: 1rem; border-radius: var(--radius-lg); background: #ffffff; border: 1px solid var(--ad-border); }
   .tick { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--ad-success-bg); color: #1d5737; font-size: 1.5rem; font-weight: 700; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; }
   .foot { margin: 0; text-align: center; font-size: 0.75rem; color: var(--ad-muted); }
   @media (max-width: 640px) {
     .wrap { padding-block: 1rem 2rem; }
-    .card { padding: 1.25rem; box-shadow: var(--shadow-md); }
+    .card { padding: 1.25rem; border: 1px solid var(--ad-border); }
   }
 </style>

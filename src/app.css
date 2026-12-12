@@ -1,6 +1,7 @@
 /* Diraco Pay — Arabic Diraco house style. See DESIGN.md in the repository root.
-   Near-black ink, grey-filled controls, pill chips, white cards with soft neutral
-   shadows, 6-18px corners (never 4px). Do not restore the old navy/4px/bordered look.
+   Flat and minimal: white surfaces, near-black type, 1px light-grey borders and
+   separators, grey-filled inputs, pill chips, 6-18px corners (never 4px). No shadows,
+   gradients or blur anywhere: use a border or spacing instead.
    Tokens match apps/web/src/app.css. */
 
 @font-face {
@@ -24,7 +25,14 @@
   --ad-muted: #6b7079;
   --ad-fill: #f4f4f6;
   --ad-fill-hover: #ebebef;
-  --ad-band: #f5f5f7;
+  --ad-band: #ffffff;
+
+  /* flat surfaces: structure comes from 1px borders and spacing, never shadows */
+  --ad-bg: #ffffff;
+  --ad-surface: #ffffff;
+  --ad-border: #e6e7ea;
+  --ad-border-strong: #c9ccd2;
+  --ad-input-bg: var(--ad-fill);
   --ad-line: #ebecef;
   --ad-card-line: #eeeef1;
   --ad-palm: #4d74a4;
@@ -37,8 +45,6 @@
   --ad-heading-font: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  --shadow-md: 0 1px 2px rgba(16, 18, 24, 0.04), 0 8px 24px rgba(16, 18, 24, 0.06);
-  --shadow-lg: 0 2px 4px rgba(16, 18, 24, 0.04), 0 16px 40px rgba(16, 18, 24, 0.09);
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -109,6 +115,7 @@ a {
 /* Grey title band at the top of inner pages */
 .band {
   background: var(--ad-band);
+  border-bottom: 1px solid var(--ad-line);
   padding: 2.5rem 0 2rem;
 }
 
@@ -223,15 +230,15 @@ a {
   font: inherit;
   font-size: 1rem;
   color: var(--ad-text);
-  background: var(--ad-fill);
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  background: var(--ad-input-bg);
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .input:focus {
   outline: none;
   background: #ffffff;
   border-color: #cfd1d6;
-  box-shadow: 0 0 0 4px rgba(18, 20, 23, 0.06);
+  border-color: var(--ad-ink);
 }
 
 .input.is-invalid {
@@ -287,7 +294,7 @@ textarea.input {
 }
 
 .chip input:focus-visible + span {
-  box-shadow: 0 0 0 4px rgba(18, 20, 23, 0.12);
+  outline: 2px solid var(--ad-ink); outline-offset: 2px;
 }
 
 /* Cards */
@@ -296,18 +303,17 @@ textarea.input {
   background: #ffffff;
   border: 1px solid var(--ad-card-line);
   border-radius: 16px;
-  box-shadow: var(--shadow-md);
 }
 
 a.card {
   display: block;
   color: inherit;
   text-decoration: none;
-  transition: box-shadow 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 
 a.card:hover {
-  box-shadow: var(--shadow-lg);
+  border-color: var(--ad-border-strong);
 }
 
 .cards {
@@ -477,7 +483,7 @@ a.card:hover {
   position: relative;
   margin-top: 2rem;
   height: 15rem;
-  mask-image: linear-gradient(180deg, #000 60%, transparent 100%);
+  overflow: hidden;
 }
 
 @media (max-width: 900px) {

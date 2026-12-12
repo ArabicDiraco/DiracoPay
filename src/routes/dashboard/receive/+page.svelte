@@ -114,7 +114,7 @@
 </div>
 
 <style>
-  .pick .bk-tile.on { box-shadow: 0 0 0 2px var(--ad-ink), var(--shadow-md); }
+  .pick .bk-tile.on { outline: 2px solid var(--ad-ink); outline-offset: -2px; }
   .nets { width: max-content; max-width: 100%; margin-bottom: 1rem; }
   .label { margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 600; }
   .warn { margin: 0.875rem 0 0; font-size: 0.8125rem; color: #5b4a2c; }

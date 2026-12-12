@@ -234,7 +234,7 @@
   }
 
   .guide:focus-visible .art {
-    box-shadow: 0 0 0 4px rgba(18, 20, 23, 0.16);
+    outline: 2px solid var(--ad-ink); outline-offset: 2px;
   }
 
   /* ---------- Artwork (house colours only) ---------- */
@@ -248,11 +248,11 @@
     border: 1px solid var(--ad-card-line);
     color: var(--ad-ink);
     overflow: hidden;
-    transition: box-shadow 0.2s ease;
+    transition: border-color 0.2s ease;
   }
 
   .guide:hover .art {
-    box-shadow: var(--shadow-lg);
+    border-color: var(--ad-border-strong);
   }
 
   .art.dark {
@@ -308,7 +308,7 @@
     padding: 0.875rem;
     border-radius: var(--radius-md);
     background: #ffffff;
-    box-shadow: var(--shadow-md);
+    border: 1px solid var(--ad-border);
     transform: rotate(-4deg);
   }
 
@@ -385,7 +385,6 @@
     font-family: var(--ad-heading-font);
     font-weight: 800;
     font-size: 1.125rem;
-    box-shadow: var(--shadow-md);
   }
 
   .coins span:nth-child(2) {
@@ -447,7 +446,7 @@
 
   .home .app {
     overflow: hidden;
-    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--ad-border);
     transform: scale(1.2);
   }
 
@@ -515,8 +514,8 @@
 
   .round:focus-visible,
   .dot:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 4px rgba(18, 20, 23, 0.14);
+    outline: 2px solid var(--ad-ink);
+    outline-offset: 2px;
   }
 
   @media (max-width: 900px) {

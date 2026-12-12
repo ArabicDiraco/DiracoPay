@@ -96,7 +96,6 @@
     margin-bottom: 1rem;
     border-radius: 50%;
     object-fit: cover;
-    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.15);
   }
 
   .initials {

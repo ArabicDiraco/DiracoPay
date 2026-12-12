@@ -30,7 +30,6 @@
             <div><dt>Invoice</dt><dd>{r.reference}</dd></div>
             <div><dt>Date</dt><dd>{formatDate(r.createdAtUtc).replace(/,.*$/, '')}</dd></div>
           </dl>
-          <span class="tear" aria-hidden="true"></span>
         </div>
         <span class="open">Open receipt <span aria-hidden="true">›</span></span>
       </a>
@@ -72,18 +71,15 @@
     gap: 0.875rem;
     padding: 1.25rem 1.25rem 1rem;
     border-radius: var(--radius-xl);
-    background: var(--ad-fill);
+    background: #ffffff;
+    border: 1px solid var(--ad-border);
     color: inherit;
+    transition: border-color 0.2s ease;
     text-decoration: none;
-    transition: transform 0.25s ease;
   }
 
   .slip:hover {
-    transform: translateY(-3px);
-  }
-
-  .slip:hover .paper {
-    box-shadow: var(--shadow-lg);
+    border-color: var(--ad-border-strong);
   }
 
   .paper {
@@ -92,20 +88,9 @@
     justify-items: center;
     margin-bottom: 0.5rem;
     padding: 1.25rem 1rem 1.5rem;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background: #ffffff;
-    box-shadow: 0 2px 6px rgba(16, 18, 24, 0.06);
+    border-bottom: 1px solid var(--ad-line);
     text-align: center;
-    transition: box-shadow 0.25s ease;
-  }
-
-  .tear {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -8px;
-    height: 8px;
-    background: radial-gradient(circle at 6px 0, #ffffff 5.5px, transparent 6px) 0 0 / 12px 8px repeat-x;
   }
 
   .check {
