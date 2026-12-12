@@ -1603,6 +1603,8 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.HasIndex(r => r.PublicId).IsUnique();
             b.HasIndex(r => new { r.RequesterId, r.Mode, r.IdempotencyKey }).IsUnique();
             b.HasIndex(r => new { r.PayerId, r.Status });
+            b.HasIndex(r => new { r.Handle, r.Mode }).IsUnique().HasFilter("\"Handle\" IS NOT NULL");
+            b.Property(r => r.Handle).HasMaxLength(30);
             b.HasOne<BankCustomer>().WithMany().HasForeignKey(r => r.RequesterId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<BankCustomer>().WithMany().HasForeignKey(r => r.PayerId).OnDelete(DeleteBehavior.Restrict);
             b.Property(r => r.PublicId).HasMaxLength(40).IsRequired();

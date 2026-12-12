@@ -135,6 +135,11 @@ public class DiroPaymentRequest : BaseEntity
     public DateTime ExpiresAtUtc { get; set; }
     public Guid? PaymentId { get; set; }
     public string IdempotencyKey { get; set; } = string.Empty;
+    /// <summary>
+    /// Links only: the account's personal pay name (diro.../pay/{handle}), a reusable open-amount link anyone can pay.
+    /// One per account and mode, unique per mode.
+    /// </summary>
+    public string? Handle { get; set; }
 }
 
 /// <summary>

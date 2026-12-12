@@ -109,6 +109,14 @@ public static class CmsMigrator
         new("20261212_03_diro_payment_platform",
             "DIRO payment platform: provider payments (Mollie, Stripe, Wero) with explicit states and their history, refunds, disputes, payment requests and links, merchant API keys, merchant-scoped webhooks with deliveries, an append-only memo ledger of what providers hold for merchants, settlements, provider switches, provider events and administrators' second factor",
             db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[] { "DiroPayments", "DiroPaymentTransitions", "DiroRefunds", "DiroDisputes", "DiroPaymentRequests", "DiroApiKeys", "DiroWebhookEndpoints", "DiroWebhookEvents", "DiroWebhookDeliveries", "DiroLedgerEntries", "DiroSettlements", "DiroProviderSettings", "DiroProviderEvents", "DiroAdminMfas" }).Concat(DiroLedgerGuards).ToList()),
+
+        new("20261212_04_diro_pay_handles",
+            "DIRO pay names: an account's personal, reusable pay link (diro.../pay/{name}), unique per mode",
+            _ => new[]
+            {
+                "ALTER TABLE \"DiroPaymentRequests\" ADD COLUMN IF NOT EXISTS \"Handle\" character varying(30);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_DiroPaymentRequests_Handle_Mode\" ON \"DiroPaymentRequests\" (\"Handle\", \"Mode\") WHERE \"Handle\" IS NOT NULL;",
+            }),
     };
 
     /// <summary>The DIRO ledger and payment history are append-only: the database refuses UPDATE and DELETE on them (PostgreSQL).</summary>

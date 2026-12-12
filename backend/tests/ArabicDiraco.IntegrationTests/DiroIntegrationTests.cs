@@ -778,4 +778,54 @@ public class DiroIntegrationTests : PlatformApiTestBase, IClassFixture<DiroWebAp
         csv.StatusCode.Should().Be(HttpStatusCode.OK);
         (await csv.Content.ReadAsStringAsync()).Should().StartWith("id,");
     }
+    [Fact]
+    public async Task A_pay_name_is_a_reusable_open_link_anyone_can_pay_and_is_unique()
+    {
+        var (owner, reference, _, _) = await Merchant("Handle BV");
+        (await Get(owner, $"/api/v1/diro/accounts/{reference}/handle?mode=test")).Json["handle"].Should().BeNull();
+        var bad = await Call(owner.PutAsJsonAsync($"/api/v1/diro/accounts/{reference}/handle?mode=test", new { handle = "-x" }));
+        bad.Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Call(owner.PutAsJsonAsync($"/api/v1/diro/accounts/{reference}/handle?mode=test", new { handle = "admin" }))).Status
+            .Should().Be(HttpStatusCode.BadRequest, "reserved names can't be taken");
+
+        var set = await Call(owner.PutAsJsonAsync($"/api/v1/diro/accounts/{reference}/handle?mode=test", new { handle = "@Handle-Shop" }));
+        set.Status.Should().Be(HttpStatusCode.OK, set.Json?.ToJsonString());
+        set.Json!["handle"]!.GetValue<string>().Should().Be("handle-shop");
+        set.Json["payUrl"]!.GetValue<string>().Should().Be("https://diro.test/pay/handle-shop");
+        set.Json["openAmount"]!.GetValue<bool>().Should().BeTrue();
+        set.Json["reusable"]!.GetValue<bool>().Should().BeTrue();
+        var linkId = set.Json["id"]!.GetValue<string>();
+
+        var renamed = await Call(owner.PutAsJsonAsync($"/api/v1/diro/accounts/{reference}/handle?mode=test", new { handle = "handle-shop-2" }));
+        renamed.Json!["id"]!.GetValue<string>().Should().Be(linkId, "a new name renames the same link");
+        (await Call(Checkout().GetAsync("/api/v1/diro/checkout/handles/handle-shop"))).Status.Should().Be(HttpStatusCode.NotFound, "the old name stops working");
+
+        var (other, otherRef, _, _) = await Merchant("Other Handle BV");
+        (await Call(other.PutAsJsonAsync($"/api/v1/diro/accounts/{otherRef}/handle?mode=test", new { handle = "handle-shop-2" }))).Status
+            .Should().Be(HttpStatusCode.Conflict, "a name belongs to one account");
+
+        var view = await Call(Checkout().GetAsync("/api/v1/diro/checkout/handles/HANDLE-SHOP-2"));
+        view.Status.Should().Be(HttpStatusCode.OK, view.Json?.ToJsonString());
+        view.Json!["request"]!["id"]!.GetValue<string>().Should().Be(linkId);
+        view.Json["request"]!["requesterName"]!.GetValue<string>().Should().Be("Handle BV");
+        (await Call(Factory.CreateClient().GetAsync("/api/v1/diro/checkout/handles/handle-shop-2"))).Status.Should().Be(HttpStatusCode.Unauthorized);
+
+        (await Call(Checkout().PostAsJsonAsync($"/api/v1/diro/checkout/requests/{linkId}/pay", new { method = "ideal", idempotencyKey = Key() })))
+            .Status.Should().Be(HttpStatusCode.BadRequest, "an open amount needs an amount");
+        var pay = await Call(Checkout().PostAsJsonAsync($"/api/v1/diro/checkout/requests/{linkId}/pay", new { method = "ideal", amount = 14500, idempotencyKey = Key() }));
+        pay.Status.Should().Be(HttpStatusCode.Created, pay.Json?.ToJsonString());
+        var paymentId = pay.Json!["id"]!.GetValue<string>();
+        (await Call(Checkout().GetAsync($"/api/v1/diro/checkout/payments/{paymentId}"))).Json!["status"]!.GetValue<string>().Should().Be("pending", "nothing is paid before the provider says so");
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ArabicDiracoDbContext>();
+            var providerId = (await db.DiroPayments.AsNoTracking().FirstAsync(p => p.PublicId == paymentId)).ProviderPaymentId!;
+            _f.Mollie.Set(providerId, DiroPaymentStatuses.Paid);
+            await MollieHook(providerId);
+        }
+        var paid = (await Call(Checkout().GetAsync($"/api/v1/diro/checkout/payments/{paymentId}"))).Json!;
+        paid["status"]!.GetValue<string>().Should().Be("paid");
+        paid["amount"]!.GetValue<long>().Should().Be(14500);
+        (await Call(Checkout().GetAsync("/api/v1/diro/checkout/handles/handle-shop-2"))).Json!["request"]!["status"]!.GetValue<string>().Should().Be("open");
+    }
 }

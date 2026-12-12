@@ -266,7 +266,19 @@ public sealed class DiroCheckoutController : ControllerBase
     public async Task<IActionResult> GetRequest(string id, [FromServices] DiroRequestService requests, CancellationToken ct)
     {
         RequireServiceKey();
-        var r = await requests.FindAsync(id, ct);
+        return await RequestView(await requests.FindAsync(id, ct), requests, ct);
+    }
+
+    /// <summary>A pay name (diro.../pay/{handle}): the account's reusable open-amount link, as the payer sees it.</summary>
+    [HttpGet("handles/{handle}")]
+    public async Task<IActionResult> GetHandle(string handle, [FromServices] DiroRequestService requests, CancellationToken ct)
+    {
+        RequireServiceKey();
+        return await RequestView(await requests.FindByHandleAsync(handle, ct), requests, ct);
+    }
+
+    private async Task<IActionResult> RequestView(DiroPaymentRequest r, DiroRequestService requests, CancellationToken ct)
+    {
         var dto = await requests.DtoAsync(r, ct);
         var methods = dto.Status == "open"
             ? await _engine.MethodsAsync(r.Mode, r.OpenAmount ? null : r.AmountMinor, r.Currency, ct)
@@ -415,6 +427,23 @@ public sealed class DiroAccountController : ControllerBase
     }
 
     // ---------------------------------------------------------------- Links, requests, sending money
+
+    public sealed record HandleInput(string? Handle);
+
+    [HttpGet("handle")]
+    public async Task<IActionResult> Handle(string customer, [FromQuery] string? mode, [FromServices] DiroRequestService requests, CancellationToken ct)
+    {
+        var (c, _, _) = await MemberAsync(customer, Readers, ct);
+        return Ok(new { handle = await requests.HandleAsync(c.Id, Mode(mode), ct) });
+    }
+
+    /// <summary>Sets the account's pay name (diro.../pay/{handle}). Owners and admins only: it is the account's public name.</summary>
+    [HttpPut("handle")]
+    public async Task<IActionResult> SetHandle(string customer, [FromQuery] string? mode, [FromBody] HandleInput input, [FromServices] DiroRequestService requests, CancellationToken ct)
+    {
+        var (c, _, _) = await MemberAsync(customer, Admins, ct);
+        return Ok(await requests.SetHandleAsync(c, Mode(mode), input.Handle, ct));
+    }
 
     [HttpGet("requests")]
     public async Task<IActionResult> Requests(string customer, [FromQuery] string? kind, [FromServices] DiroRequestService requests, CancellationToken ct)
