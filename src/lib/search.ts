@@ -28,6 +28,8 @@ export interface SearchResults {
 export const PAGES = [
   { title: 'Pay an invoice', href: '/pay', text: 'Enter your invoice number, amount and email, then review and confirm.', keywords: 'pay payment invoice amount bill checkout' },
   { title: 'My payments', href: '/payments', text: 'Your recent receipts on this device.', keywords: 'receipts history payments paid' },
+  { title: 'Particulieren', href: '/particulieren', text: 'Diraco Pay for people: accounts, cards, payments, exchange and transfers abroad.', keywords: 'personal particulieren account card exchange send abroad savings app' },
+  { title: 'Business', href: '/business', text: 'Get paid with payment links and QR codes, pay suppliers, and give your team cards.', keywords: 'business company zakelijk merchant payment link qr payouts team cards' },
   { title: 'Blog', href: '/blog', text: 'Guides and news about paying with Diraco Pay.', keywords: 'blog guides news articles learn basics' },
   { title: 'Help', href: '/help', text: 'Answers to common questions and how to contact DIRACO.', keywords: 'help faq questions contact support' }
 ];

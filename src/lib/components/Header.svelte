@@ -8,8 +8,8 @@
   export let accountUrl: string | null = null;
 
   const links = [
-    { href: '/pay', label: 'Pay' },
-    { href: '/payments', label: 'My payments' }
+    { href: '/particulieren', label: 'Particulieren' },
+    { href: '/business', label: 'Business' }
   ];
 
   /**
@@ -293,7 +293,7 @@
       right: var(--gutter);
     }
 
-    /* phones: no Pay / My payments in the bar (Pay is on the page, My payments in the account menu) */
+    /* phones: no Particulieren / Business in the bar; the bar keeps Get the App and the person icon */
     .nav {
       display: none;
     }
