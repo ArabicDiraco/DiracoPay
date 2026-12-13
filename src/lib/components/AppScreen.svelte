@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * A real screen of the Diraco Pay app (Diro), from the Diro repository's docs/screens.
-   * The picture has transparent corners, so the shadow follows the phone's rounded edge.
+   * The picture has transparent corners, so the thin outline follows the phone's rounded edge.
    * The parent sets the width; a parent with overflow: hidden and a fixed height crops the bottom.
    */
   export let src: string;
@@ -18,6 +18,6 @@
     display: block;
     width: 100%;
     height: auto;
-    filter: drop-shadow(0 0 0.5px rgba(16, 24, 40, 0.45)) drop-shadow(0 18px 32px rgba(16, 24, 40, 0.1));
+    filter: drop-shadow(0 0 0.5px rgba(16, 24, 40, 0.45));
   }
 </style>
