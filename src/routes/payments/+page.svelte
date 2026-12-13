@@ -1,3 +1,7 @@
+<script lang="ts">
+  import AppScreen from '$lib/components/AppScreen.svelte';
+</script>
+
 <svelte:head>
   <title>My payments — Diraco Pay</title>
 </svelte:head>
@@ -19,23 +23,11 @@
       </div>
     </div>
 
-    <div class="app-shot" aria-label="The Diraco Pay app, on the My payments screen" role="img">
+    <div class="app-shot">
       <div class="phone">
-        <div class="phone-top"><span>9:41</span><i></i><span class="bars"></span></div>
-        <p class="ph-title">My payments</p>
-        <div class="ph-search">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.2" y2="16.2" /></svg>
-          Search invoice or receipt
-        </div>
-        <ul class="ph-list">
-          <li><span><b>INV-2026-0142</b><em>DP-7D2E311DAE · 11 Dec</em></span><strong>€ 1,250.00</strong></li>
-          <li><span><b>INV-2026-0139</b><em>DP-41AC09B2F7 · 2 Dec</em></span><strong>AED 4,800.00</strong></li>
-          <li><span><b>INV-2026-0131</b><em>DP-9E03B7C1D4 · 18 Nov</em></span><strong>$ 2,100.00</strong></li>
-          <li><span><b>INV-2026-0127</b><em>DP-12F8A6E0B3 · 4 Nov</em></span><strong>€ 640.00</strong></li>
-          <li><span><b>INV-2026-0119</b><em>DP-0B7C55E21A · 21 Oct</em></span><strong>€ 980.00</strong></li>
-        </ul>
+        <AppScreen src="/app/activity.webp" alt="The Diraco Pay app on the Activity screen: every payment, by day, with its amount" eager />
       </div>
-      <div class="float-card"><span class="dot"></span>Receipt DP-7D2E311DAE · Paid</div>
+      <div class="float-card"><span class="dot"></span>Every payment with its receipt</div>
     </div>
   </section>
 
@@ -113,88 +105,22 @@
   }
 
   .phone {
-    width: 17.5rem;
+    width: 18.5rem;
     height: 100%;
-    padding: 0.875rem 1.125rem 0;
-    border: 0.5rem solid #ffffff;
-    border-bottom: 0;
-    border-radius: 2.5rem 2.5rem 0 0;
-    background: #ffffff;
-    font-size: 0.75rem;
-    color: var(--ad-ink);
+    padding: 0 0.5rem;
+    overflow: hidden;
   }
 
-  .phone-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.25rem;
-    font-weight: 600;
-  }
 
-  .phone-top i {
-    width: 5rem;
-    height: 1.375rem;
-    border-radius: 999px;
-    background: var(--ad-ink);
-  }
 
-  .phone-top .bars {
-    width: 1.75rem;
-    height: 0.5rem;
-    border-radius: 3px;
-    background: var(--ad-fill);
-  }
 
-  .ph-title {
-    margin: 0 0 0.75rem;
-    font-family: var(--ad-heading-font);
-    font-weight: 800;
-    font-size: 1.375rem;
-    letter-spacing: -0.02em;
-  }
 
-  .ph-search {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    margin-bottom: 0.5rem;
-    padding: 0.5rem 0.625rem;
-    border-radius: 6px;
-    background: var(--ad-fill);
-    color: var(--ad-muted);
-  }
 
-  .ph-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
 
-  .ph-list li {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.625rem 0;
-    border-bottom: 1px dashed var(--ad-line);
-  }
 
-  .ph-list span {
-    display: grid;
-  }
 
-  .ph-list em {
-    font-style: normal;
-    font-size: 0.625rem;
-    color: var(--ad-muted);
-  }
 
-  .ph-list strong {
-    font-weight: 600;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
+
 
   .float-card {
     position: absolute;

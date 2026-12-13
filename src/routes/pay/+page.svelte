@@ -1,3 +1,7 @@
+<script lang="ts">
+  import AppScreen from '$lib/components/AppScreen.svelte';
+</script>
+
 <svelte:head>
   <title>Pay an invoice — Diraco Pay</title>
 </svelte:head>
@@ -19,19 +23,9 @@
       </div>
     </div>
 
-    <div class="app-shot" aria-label="The Diraco Pay app, on the Pay an invoice screen" role="img">
+    <div class="app-shot">
       <div class="phone">
-        <div class="phone-top"><span>9:41</span><i></i><span class="bars"></span></div>
-        <p class="ph-title">Pay an invoice</p>
-        <div class="ph-steps"><b>1 Details</b><span>2 Review</span><span>3 Receipt</span></div>
-        <div class="ph-field"><span>Invoice or reference number</span><b>INV-2026-0142</b></div>
-        <div class="ph-row">
-          <div class="ph-field"><span>Amount</span><b>1,250.00</b></div>
-          <div class="ph-chips"><i class="on">EUR</i><i>AED</i><i>USD</i></div>
-        </div>
-        <div class="ph-field"><span>Your name or company</span><b>Your company</b></div>
-        <div class="ph-field"><span>Email for the receipt</span><b>you@company.com</b></div>
-        <span class="ph-btn">Continue to review</span>
+        <AppScreen src="/app/pay-a-link.webp" alt="The Diraco Pay app on the Pay a link screen: scan the QR code on your invoice, or paste the payment link" eager />
       </div>
       <div class="float-card"><span class="dot"></span>Review before you confirm</div>
     </div>
@@ -112,125 +106,26 @@
   }
 
   .phone {
-    width: 17.5rem;
+    width: 18.5rem;
     height: 100%;
-    padding: 0.875rem 1.125rem 0;
-    border: 0.5rem solid #ffffff;
-    border-bottom: 0;
-    border-radius: 2.5rem 2.5rem 0 0;
-    background: #ffffff;
-    font-size: 0.75rem;
-    color: var(--ad-ink);
+    padding: 0 0.5rem;
+    overflow: hidden;
   }
 
-  .phone-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.25rem;
-    font-weight: 600;
-  }
 
-  .phone-top i {
-    width: 5rem;
-    height: 1.375rem;
-    border-radius: 999px;
-    background: var(--ad-ink);
-  }
 
-  .phone-top .bars {
-    width: 1.75rem;
-    height: 0.5rem;
-    border-radius: 3px;
-    background: var(--ad-fill);
-  }
 
-  .ph-title {
-    margin: 0 0 0.625rem;
-    font-family: var(--ad-heading-font);
-    font-weight: 800;
-    font-size: 1.375rem;
-    letter-spacing: -0.02em;
-  }
 
-  .ph-steps {
-    display: flex;
-    gap: 0.375rem;
-    margin-bottom: 1rem;
-    font-size: 0.6875rem;
-  }
 
-  .ph-steps b,
-  .ph-steps span {
-    padding: 0.25rem 0.5rem;
-    border-radius: 999px;
-    background: var(--ad-fill);
-    font-weight: 500;
-    color: var(--ad-muted);
-  }
 
-  .ph-steps b {
-    background: var(--ad-ink);
-    color: #ffffff;
-  }
 
-  .ph-field {
-    display: grid;
-    gap: 0.25rem;
-    margin-bottom: 0.625rem;
-    color: var(--ad-muted);
-    font-size: 0.6875rem;
-  }
 
-  .ph-field b {
-    padding: 0.5rem 0.625rem;
-    border-radius: 10px;
-    background: var(--ad-fill);
-    font-weight: 500;
-    font-size: 0.8125rem;
-    color: var(--ad-ink);
-  }
 
-  .ph-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.5rem;
-    align-items: end;
-  }
 
-  .ph-chips {
-    display: flex;
-    gap: 0.25rem;
-    margin-bottom: 0.625rem;
-    padding-bottom: 0.25rem;
-  }
 
-  .ph-chips i {
-    padding: 0.25rem 0.5rem;
-    border-radius: 999px;
-    background: var(--ad-fill);
-    font-style: normal;
-    font-weight: 600;
-    font-size: 0.6875rem;
-  }
 
-  .ph-chips i.on {
-    background: var(--ad-ink);
-    color: #ffffff;
-  }
 
-  .ph-btn {
-    display: block;
-    margin-top: 0.875rem;
-    padding: 0.625rem;
-    border-radius: 12px;
-    background: var(--ad-ink);
-    color: #ffffff;
-    text-align: center;
-    font-family: var(--ad-heading-font);
-    font-weight: 600;
-    font-size: 0.8125rem;
-  }
+
 
   .float-card {
     position: absolute;

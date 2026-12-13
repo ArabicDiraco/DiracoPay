@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppScreen from '$lib/components/AppScreen.svelte';
   import Guides from '$lib/components/Guides.svelte';
   import type { PageData } from './$types';
 
@@ -61,18 +62,7 @@
         <span class="gl gl-4"></span><span class="gl gl-5"></span><span class="gl gl-6"></span>
       </div>
       <div class="phone">
-        <div class="phone-top"><span>9:41</span><span class="island"></span><span class="bars"></span></div>
-        <div class="pay-card">
-          <img src="/brand/arabic-diraco-logo.svg" alt="" class="pay-card-logo" />
-          <div class="pay-card-foot">
-            <span class="pay-card-label">Invoice INV-2026-0142</span>
-            <span class="pay-card-amount">€ 1,250.00</span>
-          </div>
-        </div>
-        <div class="phone-action">
-          <span class="ring"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span>
-          <span>Review and confirm</span>
-        </div>
+        <AppScreen src="/app/home.webp" alt="" eager />
       </div>
     </div>
   </section>
@@ -144,15 +134,7 @@
   <section class="feature">
     <div class="feature-art" aria-hidden="true">
       <div class="mini-phone">
-        <div class="mini-top"><span>9:41</span><span class="mini-icons"></span></div>
-        <span class="done-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span>
-        <p class="mini-title">Payment confirmed</p>
-        <p class="mini-sub">Receipt DP-7D2E311DAE</p>
-        <div class="mini-section">
-          <strong>Your receipt</strong>
-          <span>Printable, with its own number. Find it again under My payments.</span>
-          <em>View receipt</em>
-        </div>
+        <AppScreen src="/app/transaction.webp" alt="" height={1998} />
       </div>
       <div class="float-card">
         <span class="float-strike">INV-2026-0142</span>
@@ -171,19 +153,7 @@
   <section class="feature feature--reverse">
     <div class="feature-art" aria-hidden="true">
       <div class="mini-phone">
-        <div class="mini-top"><span>9:41</span><span class="mini-icons"></span></div>
-        <p class="mini-heading">My payments</p>
-        <ul class="mini-list">
-          <li><span>INV-2026-0142</span><b>€ 1,250.00</b></li>
-          <li><span>INV-2026-0139</span><b>AED 4,800.00</b></li>
-          <li><span>INV-2026-0131</span><b>$ 2,100.00</b></li>
-          <li><span>INV-2026-0127</span><b>€ 640.00</b></li>
-        </ul>
-        <div class="mini-section">
-          <strong>On your home screen</strong>
-          <span>Open Diraco Pay with one tap, full screen, like any other app.</span>
-          <em>Get the App</em>
-        </div>
+        <AppScreen src="/app/activity.webp" alt="" />
       </div>
       <div class="float-card">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.2" y2="16.2" /></svg>
@@ -269,96 +239,23 @@
 
   .phone {
     position: relative;
-    width: 17.5rem;
+    width: 18.5rem;
     height: 30rem;
-    padding: 0.875rem 1rem;
-    border-radius: 2.75rem 2.75rem 0 0;
-    background: #ffffff;
-    border: 1px solid #dedfe3;
-    border-bottom: 0;
+    padding: 0 0.5rem;
+    overflow: hidden;
     margin-bottom: -1px;
   }
 
-  .phone-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.375rem 0.75rem 1rem;
-    font-size: 0.75rem;
-    color: var(--ad-muted);
-  }
 
-  .island {
-    width: 5rem;
-    height: 1.375rem;
-    border-radius: 999px;
-    background: var(--ad-fill-hover);
-  }
 
-  .bars {
-    width: 1.75rem;
-    height: 0.625rem;
-    border-radius: 3px;
-    background: var(--ad-fill-hover);
-  }
 
-  .pay-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    height: 10.5rem;
-    padding: 1rem;
-    border-radius: var(--radius-lg);
-    background: var(--ad-ink);
-    color: #ffffff;
-    overflow: hidden;
-  }
 
-  .pay-card-logo {
-    position: relative;
-    height: 1.625rem;
-    width: auto;
-    align-self: flex-start;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--radius-sm);
-    background: #ffffff;
-  }
 
-  .pay-card-foot {
-    position: relative;
-    display: grid;
-  }
 
-  .pay-card-label {
-    font-size: 0.6875rem;
-    color: rgba(255, 255, 255, 0.7);
-  }
 
-  .pay-card-amount {
-    font-family: var(--ad-heading-font);
-    font-weight: 600;
-    font-size: 1.125rem;
-  }
 
-  .phone-action {
-    display: grid;
-    justify-items: center;
-    gap: 0.625rem;
-    margin-top: 2.25rem;
-    font-size: 0.875rem;
-    color: var(--ad-ink);
-  }
 
-  .ring {
-    display: grid;
-    place-items: center;
-    width: 3rem;
-    height: 3rem;
-    border-radius: 50%;
-    border: 1.5px solid var(--ad-ink);
-    color: var(--ad-ink);
-  }
+
 
   /* ---------- Strip ---------- */
   .strip {
@@ -611,108 +508,22 @@
   }
 
   .mini-phone {
-    width: 15.5rem;
-    padding: 0.75rem 1.25rem;
-    border-radius: 1.75rem 1.75rem 0 0;
-    background: #ffffff;
-    border: 1px solid var(--ad-border);
-    text-align: center;
+    width: 16.5rem;
+    padding: 0 0.5rem;
   }
 
-  .mini-top {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--ad-ink);
-  }
 
-  .mini-icons {
-    width: 2.25rem;
-    height: 0.625rem;
-    border-radius: 3px;
-    background: var(--ad-fill-hover);
-  }
 
-  .done-mark {
-    display: grid;
-    place-items: center;
-    width: 4.5rem;
-    height: 4.5rem;
-    margin: 2rem auto 1.25rem;
-    border-radius: 50%;
-    background: var(--ad-ink);
-    color: #ffffff;
-  }
 
-  .done-mark svg {
-    width: 2rem;
-    height: 2rem;
-  }
 
-  .mini-title {
-    margin: 0;
-    font-family: var(--ad-heading-font);
-    font-weight: 600;
-    color: var(--ad-ink);
-  }
 
-  .mini-sub {
-    margin: 0.25rem 0 0;
-    font-size: 0.8125rem;
-    color: var(--ad-muted);
-  }
 
-  .mini-heading {
-    margin: 1.25rem 0 0.5rem;
-    text-align: left;
-    font-family: var(--ad-heading-font);
-    font-weight: 600;
-    font-size: 1.125rem;
-    color: var(--ad-ink);
-  }
 
-  .mini-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 0.8125rem;
-    text-align: left;
-  }
 
-  .mini-list li {
-    display: flex;
-    justify-content: space-between;
-    padding: 0.5rem 0;
-    border-bottom: 1px dashed var(--ad-line);
-    color: var(--ad-text);
-  }
 
-  .mini-list b {
-    font-weight: 600;
-    color: var(--ad-ink);
-    font-variant-numeric: tabular-nums;
-  }
 
-  .mini-section {
-    display: grid;
-    gap: 0.25rem;
-    margin-top: 4.5rem;
-    text-align: left;
-    font-size: 0.75rem;
-    color: var(--ad-muted);
-  }
 
-  .mini-section strong {
-    font-size: 0.8125rem;
-    color: var(--ad-ink);
-  }
 
-  .mini-section em {
-    font-style: normal;
-    font-weight: 600;
-    color: var(--ad-ink);
-  }
 
   /* card that floats over the phone, wider than it */
   .float-card {
