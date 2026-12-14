@@ -124,6 +124,15 @@ public static class CmsMigrator
             {
                 "UPDATE \"DiroPaymentRequests\" SET \"Handle\" = NULL WHERE \"Handle\" IS NOT NULL AND (length(\"Handle\") <> 20 OR \"Handle\" ~ '[^0-9a-z]');",
             }),
+
+        new("20261214_01_banking_crypto_security",
+            "Crypto withdrawal security (sandbox): the security policy, each customer's security profile (second factor, lock), registered devices (hashed ids), the whitelist of withdrawal addresses with a server-side waiting time and its history, security holds, recipient questionnaires, withdrawals with their risk assessments, fraud alerts, investigations, limits, one-time challenges and security events. Address history, questionnaires, risk assessments and security events are append-only",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[]
+            {
+                "BankSecurityPolicies", "BankSecurityProfiles", "BankRegisteredDevices", "BankWithdrawalAddresses", "BankWithdrawalAddressApprovals",
+                "BankSecurityHolds", "BankRecipientQuestionnaires", "BankCryptoWithdrawals", "BankTransactionRiskAssessments", "BankFraudAlerts",
+                "BankSecurityEvents", "BankAdminInvestigations", "BankWithdrawalLimits", "BankAuthenticationChallenges"
+            }).Concat(AppendOnly("BankWithdrawalAddressApprovals", "BankRecipientQuestionnaires", "BankTransactionRiskAssessments", "BankSecurityEvents")).ToList()),
     };
 
     /// <summary>The DIRO ledger and payment history are append-only: the database refuses UPDATE and DELETE on them (PostgreSQL).</summary>

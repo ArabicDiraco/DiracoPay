@@ -10,15 +10,20 @@ namespace ArabicDiraco.IntegrationTests;
 /// deposits, sends to outside addresses with a network fee, exchange between money and crypto, and what crypto
 /// accounts can't do (cards, bank beneficiaries).
 /// </summary>
-public class BankingCryptoIntegrationTests : PlatformApiTestBase
+public class BankingCryptoIntegrationTests : BankingSecurityTestBase
 {
-    private const string Officer = "superadmin@diraco.com";
-    private const string EthAddress = "0x52908400098527886E0F7030069857D2E4169EE7";
-    public BankingCryptoIntegrationTests(CustomWebApplicationFactory factory) : base(factory) { }
+    public BankingCryptoIntegrationTests(BankingSecurityWebApplicationFactory factory) : base(factory) { }
 
-    private static string Key() => "test-" + Guid.NewGuid().ToString("N");
+    /// <summary>Sets up the security code app on a customer made here (crypto leaves only through a checked withdrawal).</summary>
+    private async Task<Customer> Secure(HttpClient owner, string reference, string accountId)
+    {
+        var setup = await Post(owner, $"/api/v1/banking/customers/{reference}/security/mfa");
+        var c = new Customer { Owner = owner, Reference = reference, AccountId = accountId, Secret = setup.Json["secret"]!.GetValue<string>() };
+        (await Post(owner, c.Url("/mfa/confirm"), new { code = Code(c) })).Status.Should().Be(HttpStatusCode.NoContent);
+        return c;
+    }
 
-    private async Task<(HttpClient Owner, string Reference, string AedAccountId, string AedNumber)> Customer(string name)
+    private async Task<(HttpClient Owner, string Reference, string AedAccountId, string AedNumber)> NewBankCustomer(string name)
     {
         var owner = await As("alex@diraco.com");
         var r = await Post(owner, "/api/v1/banking/customers", new { type = "business", legalName = name, registrationNumber = "CR-" + Guid.NewGuid().ToString("N")[..6], currency = "AED" });
@@ -47,7 +52,7 @@ public class BankingCryptoIntegrationTests : PlatformApiTestBase
     [Fact]
     public async Task A_usdc_wallet_receives_on_two_networks_and_sends_to_an_outside_address_with_a_network_fee()
     {
-        var (owner, reference, _, _) = await Customer("Crypto Send Trading LLC");
+        var (owner, reference, _, _) = await NewBankCustomer("Crypto Send Trading LLC");
         var usdc = await Open(owner, reference, "USDC");
 
         var receive = (await Get(owner, $"/api/v1/banking/customers/{reference}/accounts/{usdc}/receive")).Json;
@@ -65,27 +70,28 @@ public class BankingCryptoIntegrationTests : PlatformApiTestBase
         deposit.Json["amount"]!.GetValue<string>().Should().Be("100.000000");
         (await Available(owner, reference, usdc)).Should().Be("100.000000");
 
-        var send = await Post(owner, $"/api/v1/banking/customers/{reference}/transfers",
-            new { type = "crypto", fromAccountId = usdc, toAddress = EthAddress, network = "ethereum", amount = "40.5", idempotencyKey = Key() });
-        send.Status.Should().Be(HttpStatusCode.Created, send.Body?.ToJsonString());
-        send.Json["status"]!.GetValue<string>().Should().Be("completed");
-        send.Json["fee"]!.GetValue<string>().Should().Be("1.000000");
-        send.Json["cryptoNetwork"]!.GetValue<string>().Should().Be("ethereum");
-        send.Json["cryptoAddress"]!.GetValue<string>().Should().Be(EthAddress);
-        send.Json["providerReference"]!.GetValue<string>().Should().MatchRegex("^0x[0-9a-f]{64}$");
+        // Crypto leaves only through a checked withdrawal to a whitelisted address, never as a plain transfer.
+        (await Post(owner, $"/api/v1/banking/customers/{reference}/transfers",
+            new { type = "crypto", fromAccountId = usdc, toAddress = EthAddress, network = "ethereum", amount = "40.5", idempotencyKey = Key() })).ErrorCode.Should().Be("WITHDRAWAL_REQUIRED");
+        var c = await Secure(owner, reference, usdc);
+        var address = await ActiveAddress(c, EthAddress);
+        var w = await Start(c, address, "40.5");
+        var sent = await Confirm(c, w, EthAddress);
+        sent.Json["status"]!.GetValue<string>().Should().Be("confirmed", sent.Body?.ToJsonString());
+        var transfer = (await Get(owner, $"/api/v1/banking/customers/{reference}/transfers/{sent.Json["transferId"]}")).Json;
+        transfer["status"]!.GetValue<string>().Should().Be("completed");
+        transfer["fee"]!.GetValue<string>().Should().Be("1.000000");
+        transfer["cryptoNetwork"]!.GetValue<string>().Should().Be("ethereum");
+        transfer["cryptoAddress"]!.GetValue<string>().Should().Be(EthAddress);
+        transfer["providerReference"]!.GetValue<string>().Should().MatchRegex("^0x[0-9a-f]{64}$");
         (await Available(owner, reference, usdc)).Should().Be("58.500000");
 
-        // Wrong shapes, a network the asset doesn't use, and sending to yourself are refused before any money moves.
-        var bad = await Post(owner, $"/api/v1/banking/customers/{reference}/transfers",
-            new { type = "crypto", fromAccountId = usdc, toAddress = "0x123", amount = "1", idempotencyKey = Key() });
-        bad.Status.Should().Be(HttpStatusCode.BadRequest);
-        bad.Json["error"]!["details"]!["toAddress"].Should().NotBeNull(bad.Json.ToJsonString());
-        (await Post(owner, $"/api/v1/banking/customers/{reference}/transfers",
-            new { type = "crypto", fromAccountId = usdc, toAddress = EthAddress, network = "bitcoin", amount = "1", idempotencyKey = Key() })).Status.Should().Be(HttpStatusCode.BadRequest);
-        (await Post(owner, $"/api/v1/banking/customers/{reference}/transfers",
-            new { type = "crypto", fromAccountId = usdc, toAddress = ownEth, amount = "1", idempotencyKey = Key() })).Status.Should().Be(HttpStatusCode.BadRequest);
-        (await Post(owner, $"/api/v1/banking/customers/{reference}/transfers",
-            new { type = "crypto", fromAccountId = usdc, toAddress = EthAddress, amount = "1000", idempotencyKey = Key() })).Status.Should().NotBe(HttpStatusCode.Created);
+        // Wrong shapes, a network the asset doesn't use, your own address and too much are refused before any money moves.
+        (await Post(owner, c.Url("/addresses"), new { network = "ethereum", address = "0x123" })).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Post(owner, c.Url("/addresses"), new { network = "ethereum", address = ownEth })).Status.Should().Be(HttpStatusCode.BadRequest);
+        var btcAddress = await ActiveAddress(c, "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", "bitcoin");
+        (await Post(owner, c.Url("/withdrawals"), new { accountId = usdc, addressId = btcAddress, amount = "1", idempotencyKey = Key() })).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Post(owner, c.Url("/withdrawals"), new { accountId = usdc, addressId = address, amount = "1000", idempotencyKey = Key() })).Status.Should().NotBe(HttpStatusCode.Created);
         (await Available(owner, reference, usdc)).Should().Be("58.500000");
 
         var report = (await Post(await As(Officer), "/api/v1/banking/ops/ledger/reconcile")).Json;
@@ -95,7 +101,7 @@ public class BankingCryptoIntegrationTests : PlatformApiTestBase
     [Fact]
     public async Task Money_is_exchanged_into_bitcoin_with_eight_decimals_and_bitcoin_is_sent_on_the_bitcoin_network()
     {
-        var (owner, reference, aedId, aedNumber) = await Customer("Crypto Exchange Trading LLC");
+        var (owner, reference, aedId, aedNumber) = await NewBankCustomer("Crypto Exchange Trading LLC");
         (await Post(await As(Officer), "/api/v1/banking/ops/sandbox/fund", new { accountNumber = aedNumber, amount = "10000", idempotencyKey = Key() }))
             .Status.Should().Be(HttpStatusCode.Created);
         var btc = await Open(owner, reference, "BTC");
@@ -115,17 +121,18 @@ public class BankingCryptoIntegrationTests : PlatformApiTestBase
         var receive = (await Get(owner, $"/api/v1/banking/customers/{reference}/accounts/{btc}/receive")).Json;
         receive["addresses"]!.AsArray().Single()!["address"]!.GetValue<string>().Should().StartWith("tb1q");
 
-        var send = await Post(owner, $"/api/v1/banking/customers/{reference}/transfers",
-            new { type = "crypto", fromAccountId = btc, toAddress = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", amount = "0.005", idempotencyKey = Key() });
-        send.Status.Should().Be(HttpStatusCode.Created, send.Body?.ToJsonString());
-        send.Json["cryptoNetwork"]!.GetValue<string>().Should().Be("bitcoin");
+        var c = await Secure(owner, reference, btc);
+        var to = await ActiveAddress(c, "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", "bitcoin");
+        var sent = await Confirm(c, await Start(c, to, "0.005"), "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq");
+        sent.Json["status"]!.GetValue<string>().Should().Be("confirmed", sent.Body?.ToJsonString());
+        sent.Json["network"]!.GetValue<string>().Should().Be("bitcoin");
         (await Available(owner, reference, btc)).Should().Be("0.00490000"); // 0.00995 - 0.005 - 0.00005 fee
     }
 
     [Fact]
     public async Task Crypto_wallets_have_no_cards_or_bank_beneficiaries_and_money_accounts_get_no_test_deposits()
     {
-        var (owner, reference, aedId, _) = await Customer("Crypto Limits Trading LLC");
+        var (owner, reference, aedId, _) = await NewBankCustomer("Crypto Limits Trading LLC");
         var eth = await Open(owner, reference, "ETH");
 
         (await Post(owner, $"/api/v1/banking/customers/{reference}/cards", new { accountId = eth, form = "virtual" })).Status.Should().Be(HttpStatusCode.BadRequest);

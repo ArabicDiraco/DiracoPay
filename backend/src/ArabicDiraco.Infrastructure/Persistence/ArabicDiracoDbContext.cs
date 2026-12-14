@@ -6,7 +6,7 @@ using ArabicDiraco.Domain.Entities;
 
 namespace ArabicDiraco.Infrastructure.Persistence;
 
-public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
+public partial class ArabicDiracoDbContext : DbContext, IApplicationDbContext
 {
     public ArabicDiracoDbContext(DbContextOptions<ArabicDiracoDbContext> options) : base(options)
     {
@@ -148,6 +148,20 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<BankFxQuote> BankFxQuotes => Set<BankFxQuote>();
     public DbSet<BankTransfer> BankTransfers => Set<BankTransfer>();
     public DbSet<BankTransferEvent> BankTransferEvents => Set<BankTransferEvent>();
+    public DbSet<BankSecurityPolicy> BankSecurityPolicies => Set<BankSecurityPolicy>();
+    public DbSet<BankSecurityProfile> BankSecurityProfiles => Set<BankSecurityProfile>();
+    public DbSet<BankRegisteredDevice> BankRegisteredDevices => Set<BankRegisteredDevice>();
+    public DbSet<BankWithdrawalAddress> BankWithdrawalAddresses => Set<BankWithdrawalAddress>();
+    public DbSet<BankWithdrawalAddressApproval> BankWithdrawalAddressApprovals => Set<BankWithdrawalAddressApproval>();
+    public DbSet<BankSecurityHold> BankSecurityHolds => Set<BankSecurityHold>();
+    public DbSet<BankRecipientQuestionnaire> BankRecipientQuestionnaires => Set<BankRecipientQuestionnaire>();
+    public DbSet<BankCryptoWithdrawal> BankCryptoWithdrawals => Set<BankCryptoWithdrawal>();
+    public DbSet<BankTransactionRiskAssessment> BankTransactionRiskAssessments => Set<BankTransactionRiskAssessment>();
+    public DbSet<BankFraudAlert> BankFraudAlerts => Set<BankFraudAlert>();
+    public DbSet<BankSecurityEvent> BankSecurityEvents => Set<BankSecurityEvent>();
+    public DbSet<BankAdminInvestigation> BankAdminInvestigations => Set<BankAdminInvestigation>();
+    public DbSet<BankWithdrawalLimit> BankWithdrawalLimits => Set<BankWithdrawalLimit>();
+    public DbSet<BankAuthenticationChallenge> BankAuthenticationChallenges => Set<BankAuthenticationChallenge>();
     public DbSet<BankCard> BankCards => Set<BankCard>();
     public DbSet<BankPaymentLink> BankPaymentLinks => Set<BankPaymentLink>();
     public DbSet<BankLinkPayment> BankLinkPayments => Set<BankLinkPayment>();
@@ -1476,6 +1490,8 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(e => e.ActorType).HasMaxLength(16).IsRequired();
         });
 
+        ConfigureBankSecurity(modelBuilder);
+
         modelBuilder.Entity<BankPaymentLink>(b =>
         {
             b.HasIndex(l => l.Code).IsUnique();
@@ -1888,7 +1904,8 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
         // Enforce ledger & audit log immutability: disallow updates or deletions
         var immutableViolations = ChangeTracker.Entries()
             .Where(e => (e.Entity is AuditLog || e.Entity is FinancialTransaction || e.Entity is BankTransaction || e.Entity is BankPosting ||
-                         e.Entity is BankTransferEvent) &&
+                         e.Entity is BankTransferEvent || e.Entity is BankWithdrawalAddressApproval || e.Entity is BankRecipientQuestionnaire ||
+                         e.Entity is BankTransactionRiskAssessment || e.Entity is BankSecurityEvent) &&
                         (e.State == EntityState.Modified || e.State == EntityState.Deleted))
             .ToList();
 

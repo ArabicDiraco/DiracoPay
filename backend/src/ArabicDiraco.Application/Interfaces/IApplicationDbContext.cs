@@ -142,6 +142,20 @@ public interface IApplicationDbContext
     DbSet<BankFxQuote> BankFxQuotes { get; }
     DbSet<BankTransfer> BankTransfers { get; }
     DbSet<BankTransferEvent> BankTransferEvents { get; }
+    DbSet<BankSecurityPolicy> BankSecurityPolicies { get; }
+    DbSet<BankSecurityProfile> BankSecurityProfiles { get; }
+    DbSet<BankRegisteredDevice> BankRegisteredDevices { get; }
+    DbSet<BankWithdrawalAddress> BankWithdrawalAddresses { get; }
+    DbSet<BankWithdrawalAddressApproval> BankWithdrawalAddressApprovals { get; }
+    DbSet<BankSecurityHold> BankSecurityHolds { get; }
+    DbSet<BankRecipientQuestionnaire> BankRecipientQuestionnaires { get; }
+    DbSet<BankCryptoWithdrawal> BankCryptoWithdrawals { get; }
+    DbSet<BankTransactionRiskAssessment> BankTransactionRiskAssessments { get; }
+    DbSet<BankFraudAlert> BankFraudAlerts { get; }
+    DbSet<BankSecurityEvent> BankSecurityEvents { get; }
+    DbSet<BankAdminInvestigation> BankAdminInvestigations { get; }
+    DbSet<BankWithdrawalLimit> BankWithdrawalLimits { get; }
+    DbSet<BankAuthenticationChallenge> BankAuthenticationChallenges { get; }
     DbSet<BankCard> BankCards { get; }
     DbSet<BankPaymentLink> BankPaymentLinks { get; }
     DbSet<BankLinkPayment> BankLinkPayments { get; }

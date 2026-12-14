@@ -524,6 +524,7 @@ public sealed partial class BankingService
 
     public async Task<BankTransferDto> CreateTransferAsync(string reference, BankTransferInput input, CancellationToken ct)
     {
+        RefuseDirectCrypto(input);
         var key = (input.IdempotencyKey ?? string.Empty).Trim();
         if (key.Length is < 8 or > 100) throw CmsException.Invalid("Send an idempotency key (8 to 100 characters) with every payment.", new { idempotencyKey = "Required." });
         var hash = string.Equals(input.Type?.Trim(), BankTransferTypes.Crypto, StringComparison.OrdinalIgnoreCase)

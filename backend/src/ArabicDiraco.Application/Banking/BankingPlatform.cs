@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ArabicDiraco.Application.Cms;
 using ArabicDiraco.Domain.Entities;
 
@@ -44,6 +45,11 @@ public sealed class BankingPlatformModule : ICmsModule
             {
                 Key = BankingResources.Ledger, Label = "Banking sub-ledger", Group = "Banking",
                 Actions = new[] { CmsActions.Read, CmsActions.Manage }
+            },
+            new CmsResourceDefinition
+            {
+                Key = BankingResources.Security, Label = "Crypto withdrawal security", Group = "Banking",
+                Actions = new[] { CmsActions.Read, CmsActions.Update, CmsActions.Publish, CmsActions.Manage }
             }
         },
         // The operations and compliance console lives in the admin app; each entry shows only to people who may read it.
@@ -58,7 +64,9 @@ public sealed class BankingPlatformModule : ICmsModule
             new CmsNavItem { Label = "Bank transfers", Path = "/banking/transfers", Icon = "activity", Group = "banking", Resource = BankingResources.Payments,
                 Keywords = "payments rail fx external internal reversal" },
             new CmsNavItem { Label = "Bank ledger", Path = "/banking/ledger", Icon = "scale", Group = "banking", Resource = BankingResources.Ledger,
-                Keywords = "reconciliation postings system accounts sandbox funding" }
+                Keywords = "reconciliation postings system accounts sandbox funding" },
+            new CmsNavItem { Label = "Crypto security", Path = "/banking/security", Icon = "shield", Group = "banking", Resource = BankingResources.Security,
+                Keywords = "fraud whitelist withdrawal risk review scam hold alert investigation" }
         }
     };
 }
@@ -93,6 +101,8 @@ public static class BankingRegistration
                 $"Banking:Mode is '{mode}'. Only 'sandbox' is available: real providers, real money and real customers need the founder's approval and licensed partners first.");
         services.AddSingleton<ICmsModule, BankingPlatformModule>();
         services.AddSingleton<ICmsApprovalOperation, BankingReverseApprovalOperation>();
+        services.AddSingleton<ICmsApprovalOperation, BankingSecurityReleaseApprovalOperation>();
+        services.TryAddSingleton(new BankSecurityClock(TimeProvider.System));
         services.AddSingleton<IKycProvider, SandboxKycProvider>();
         services.AddSingleton<IScreeningProvider, SandboxScreeningProvider>();
         services.AddSingleton<IFxRateProvider, SandboxFxRateProvider>();
@@ -103,6 +113,8 @@ public static class BankingRegistration
         services.AddScoped<BankingService>();
         services.AddScoped<BankingOpsService>();
         services.AddScoped<BankLedgerMirror>();
+        services.AddScoped<BankSecurityService>();
+        services.AddScoped<BankSecurityOpsService>();
         return services;
     }
 }

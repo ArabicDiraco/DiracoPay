@@ -19,6 +19,12 @@ public static class BankingResources
     public const string Cards = "banking.cards";
     /// <summary>The sub-ledger: accounts, transactions, reconciliation. manage = sandbox funding.</summary>
     public const string Ledger = "banking.ledger";
+    /// <summary>
+    /// Crypto withdrawal security. read = security analyst; update = fraud investigator (alerts, investigations, suspend
+    /// an address); publish = compliance officer (reject, block, ask to release: a second person approves);
+    /// manage = security administrator (the policy).
+    /// </summary>
+    public const string Security = "banking.security";
 }
 
 public static class BankCustomerTypes
@@ -192,6 +198,11 @@ public sealed class BankingOptions
     {
         ["USDC"] = 1m, ["BTC"] = 0.00005m, ["ETH"] = 0.0005m
     };
+    /// <summary>
+    /// Shared secret the sign-in service signs its identity events with (password, recovery, email or phone changed,
+    /// new-device sign-in). Empty turns the endpoint off. From the environment, never committed.
+    /// </summary>
+    public string IdentityEventsSecret { get; set; } = string.Empty;
     /// <summary>Most a single sandbox funding may add, in major units.</summary>
     public decimal SandboxFundingLimit { get; set; } = 1_000_000m;
     /// <summary>Acceptance fee on payment links paid by card, in basis points of the amount (150 = 1.5%).</summary>
