@@ -156,6 +156,23 @@ public interface IApplicationDbContext
     DbSet<BankAdminInvestigation> BankAdminInvestigations { get; }
     DbSet<BankWithdrawalLimit> BankWithdrawalLimits { get; }
     DbSet<BankAuthenticationChallenge> BankAuthenticationChallenges { get; }
+    DbSet<PosLocation> PosLocations { get; }
+    DbSet<PosStaff> PosStaff { get; }
+    DbSet<PosDevice> PosDevices { get; }
+    DbSet<PosProduct> PosProducts { get; }
+    DbSet<PosStock> PosStock { get; }
+    DbSet<PosStockMovement> PosStockMovements { get; }
+    DbSet<PosCustomer> PosCustomers { get; }
+    DbSet<PosShift> PosShifts { get; }
+    DbSet<PosCashMovement> PosCashMovements { get; }
+    DbSet<PosOrder> PosOrders { get; }
+    DbSet<PosOrderLine> PosOrderLines { get; }
+    DbSet<PosPayment> PosPayments { get; }
+    DbSet<PosRefund> PosRefunds { get; }
+    DbSet<PosSettlement> PosSettlements { get; }
+    DbSet<PosSettlementLine> PosSettlementLines { get; }
+    DbSet<PosProviderEvent> PosProviderEvents { get; }
+    DbSet<PosEvent> PosEvents { get; }
     DbSet<BankCard> BankCards { get; }
     DbSet<BankPaymentLink> BankPaymentLinks { get; }
     DbSet<BankLinkPayment> BankLinkPayments { get; }

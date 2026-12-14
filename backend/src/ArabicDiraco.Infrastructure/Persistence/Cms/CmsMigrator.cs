@@ -133,6 +133,13 @@ public static class CmsMigrator
                 "BankSecurityHolds", "BankRecipientQuestionnaires", "BankCryptoWithdrawals", "BankTransactionRiskAssessments", "BankFraudAlerts",
                 "BankSecurityEvents", "BankAdminInvestigations", "BankWithdrawalLimits", "BankAuthenticationChallenges"
             }).Concat(AppendOnly("BankWithdrawalAddressApprovals", "BankRecipientQuestionnaires", "BankTransactionRiskAssessments", "BankSecurityEvents")).ToList()),
+        new("20261214_02_pos_core",
+            "Arabic Diraco POS (sandbox): locations, staff (PIN hashes only), devices, catalogue, stock per location and its movements, shoppers, shifts and cash drawer movements, orders and their lines, payments (no card numbers: brand and last four from the provider), refunds, provider payouts and their lines, signed provider events and the POS audit trail. Stock movements, cash movements, payout lines and POS events are append-only",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[]
+            {
+                "PosLocations", "PosStaff", "PosDevices", "PosProducts", "PosStock", "PosStockMovements", "PosCustomers", "PosShifts", "PosCashMovements",
+                "PosOrders", "PosOrderLines", "PosPayments", "PosRefunds", "PosSettlements", "PosSettlementLines", "PosProviderEvents", "PosEvents"
+            }).Concat(AppendOnly("PosStockMovements", "PosCashMovements", "PosSettlementLines", "PosEvents")).ToList()),
     };
 
     /// <summary>The DIRO ledger and payment history are append-only: the database refuses UPDATE and DELETE on them (PostgreSQL).</summary>

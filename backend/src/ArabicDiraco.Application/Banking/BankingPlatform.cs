@@ -115,6 +115,9 @@ public static class BankingRegistration
         services.AddScoped<BankLedgerMirror>();
         services.AddScoped<BankSecurityService>();
         services.AddScoped<BankSecurityOpsService>();
+        // Arabic Diraco POS: each payment provider is its own adapter; only the sandbox test acquirer exists so far.
+        services.AddSingleton<IPosPaymentProvider, SandboxPosProvider>();
+        services.AddScoped<PosService>();
         return services;
     }
 }

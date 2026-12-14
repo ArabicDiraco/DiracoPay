@@ -81,7 +81,7 @@ public static class BankTransactionKinds
 {
     public const string Funding = "funding", Transfer = "transfer", Fx = "fx", ExternalOut = "external_out",
         ExternalReturn = "external_return", Card = "card", Reversal = "reversal", CryptoOut = "crypto_out", CryptoIn = "crypto_in",
-        LinkPayment = "link_payment", LinkRefund = "link_refund";
+        LinkPayment = "link_payment", LinkRefund = "link_refund", PosSettlement = "pos_settlement";
 }
 
 public static class BankTransferTypes

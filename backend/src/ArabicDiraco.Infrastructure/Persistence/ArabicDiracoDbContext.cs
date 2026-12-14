@@ -159,6 +159,23 @@ public partial class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<BankTransactionRiskAssessment> BankTransactionRiskAssessments => Set<BankTransactionRiskAssessment>();
     public DbSet<BankFraudAlert> BankFraudAlerts => Set<BankFraudAlert>();
     public DbSet<BankSecurityEvent> BankSecurityEvents => Set<BankSecurityEvent>();
+    public DbSet<PosLocation> PosLocations => Set<PosLocation>();
+    public DbSet<PosStaff> PosStaff => Set<PosStaff>();
+    public DbSet<PosDevice> PosDevices => Set<PosDevice>();
+    public DbSet<PosProduct> PosProducts => Set<PosProduct>();
+    public DbSet<PosStock> PosStock => Set<PosStock>();
+    public DbSet<PosStockMovement> PosStockMovements => Set<PosStockMovement>();
+    public DbSet<PosCustomer> PosCustomers => Set<PosCustomer>();
+    public DbSet<PosShift> PosShifts => Set<PosShift>();
+    public DbSet<PosCashMovement> PosCashMovements => Set<PosCashMovement>();
+    public DbSet<PosOrder> PosOrders => Set<PosOrder>();
+    public DbSet<PosOrderLine> PosOrderLines => Set<PosOrderLine>();
+    public DbSet<PosPayment> PosPayments => Set<PosPayment>();
+    public DbSet<PosRefund> PosRefunds => Set<PosRefund>();
+    public DbSet<PosSettlement> PosSettlements => Set<PosSettlement>();
+    public DbSet<PosSettlementLine> PosSettlementLines => Set<PosSettlementLine>();
+    public DbSet<PosProviderEvent> PosProviderEvents => Set<PosProviderEvent>();
+    public DbSet<PosEvent> PosEvents => Set<PosEvent>();
     public DbSet<BankAdminInvestigation> BankAdminInvestigations => Set<BankAdminInvestigation>();
     public DbSet<BankWithdrawalLimit> BankWithdrawalLimits => Set<BankWithdrawalLimit>();
     public DbSet<BankAuthenticationChallenge> BankAuthenticationChallenges => Set<BankAuthenticationChallenge>();
@@ -1491,6 +1508,7 @@ public partial class ArabicDiracoDbContext : DbContext, IApplicationDbContext
         });
 
         ConfigureBankSecurity(modelBuilder);
+        ConfigurePos(modelBuilder);
 
         modelBuilder.Entity<BankPaymentLink>(b =>
         {
@@ -1905,7 +1923,8 @@ public partial class ArabicDiracoDbContext : DbContext, IApplicationDbContext
         var immutableViolations = ChangeTracker.Entries()
             .Where(e => (e.Entity is AuditLog || e.Entity is FinancialTransaction || e.Entity is BankTransaction || e.Entity is BankPosting ||
                          e.Entity is BankTransferEvent || e.Entity is BankWithdrawalAddressApproval || e.Entity is BankRecipientQuestionnaire ||
-                         e.Entity is BankTransactionRiskAssessment || e.Entity is BankSecurityEvent) &&
+                         e.Entity is BankTransactionRiskAssessment || e.Entity is BankSecurityEvent ||
+                         e.Entity is PosStockMovement || e.Entity is PosCashMovement || e.Entity is PosEvent || e.Entity is PosSettlementLine) &&
                         (e.State == EntityState.Modified || e.State == EntityState.Deleted))
             .ToList();
 
