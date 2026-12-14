@@ -3,16 +3,16 @@ import QRCode from 'qrcode';
 import type { Actions, PageServerLoad } from './$types';
 import { BankError } from '$lib/server/bank';
 import { diroAdmin } from '$lib/server/diroAccount';
+import { liveChat } from '$lib/server/liveChat';
+import { siteContent } from '$lib/server/siteContent';
 import { staffSignIn, staffSignOut, staffToken } from '$lib/server/staff';
 import { toMinor } from '$lib/diro';
 
 /**
- * DIRO operations, for staff with the banking payments permission: health, providers and methods on/off, all payments
- * with reconcile, disputes, provider events, webhook deliveries, API usage, audit and the ledger check. Every change
- * needs a fresh code from the staff member's authenticator app. Staff sign in here with their staff account (staff.ts),
- * not with the Pay session.
+ * DIRO operations, Live Chat & Site Content/Languages for staff. Changes to payments/providers need a fresh code
+ * from the staff member's authenticator app. Staff sign in here with their staff account (staff.ts).
  */
-const TABS = ['overview', 'providers', 'payments', 'operations', 'keys', 'ledger', 'security'] as const;
+const TABS = ['overview', 'providers', 'payments', 'operations', 'keys', 'ledger', 'chat', 'content', 'security'] as const;
 type Tab = (typeof TABS)[number];
 
 export const load: PageServerLoad = async ({ cookies, url }) => {
@@ -20,11 +20,86 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
   if (!staff) return { signedIn: false as const };
   const u = staff.token;
   const t = url.searchParams.get('tab') ?? '';
-  const tab: Tab = (TABS as readonly string[]).includes(t) ? (t as Tab) : 'overview';
+  const defaultTab: Tab = staff.mode === 'local' ? 'chat' : 'overview';
+  const tab: Tab = (TABS as readonly string[]).includes(t) ? (t as Tab) : defaultTab;
   const q = { status: url.searchParams.get('status') ?? '', provider: url.searchParams.get('provider') ?? '', mode: url.searchParams.get('mode') ?? '', search: url.searchParams.get('q') ?? '' };
+  const chatSummary = liveChat.listConversations({ status: 'all' });
+  const chatUnread = chatSummary.counts.unread;
+  const siteUrl = (process.env.PUBLIC_SITE_URL || url.origin).replace(/\/$/, '');
+
+  if (tab === 'chat') {
+    const mfaOn = staff.mode === 'diro' ? (await diroAdmin.mfa(u).catch(() => ({ enabled: false }))).enabled : true;
+    return {
+      signedIn: true as const,
+      staff: staff.email,
+      staffMode: staff.mode,
+      tab,
+      q,
+      mfaOn,
+      forbidden: false,
+      localOnly: false,
+      error: null as string | null,
+      chatUnread,
+      chat: {
+        conversations: chatSummary.conversations,
+        counts: chatSummary.counts,
+        keys: liveChat.listKeys(),
+        siteUrl
+      }
+    };
+  }
+
+  if (tab === 'content') {
+    const mfaOn = staff.mode === 'diro' ? (await diroAdmin.mfa(u).catch(() => ({ enabled: false }))).enabled : true;
+    const snapshot = siteContent.getSnapshot();
+    const dictionaries: Record<string, Record<string, string>> = {};
+    for (const l of snapshot.languages) {
+      dictionaries[l.code] = siteContent.getDictionary(l.code);
+    }
+    return {
+      signedIn: true as const,
+      staff: staff.email,
+      staffMode: staff.mode,
+      tab,
+      q,
+      mfaOn,
+      forbidden: false,
+      localOnly: false,
+      error: null as string | null,
+      chatUnread,
+      content: { snapshot, dictionaries }
+    };
+  }
+
+  if (staff.mode === 'local') {
+    return {
+      signedIn: true as const,
+      staff: staff.email,
+      staffMode: staff.mode,
+      tab,
+      q,
+      mfaOn: true,
+      forbidden: false,
+      localOnly: true,
+      error: null as string | null,
+      chatUnread
+    };
+  }
+
   try {
     const mfa = await diroAdmin.mfa(u);
-    const base = { signedIn: true as const, staff: staff.email, tab, q, mfaOn: mfa.enabled, forbidden: false, error: null as string | null };
+    const base = {
+      signedIn: true as const,
+      staff: staff.email,
+      staffMode: staff.mode,
+      tab,
+      q,
+      mfaOn: mfa.enabled,
+      forbidden: false,
+      localOnly: false,
+      error: null as string | null,
+      chatUnread
+    };
     switch (tab) {
       case 'overview': {
         const [overview, health] = await Promise.all([diroAdmin.overview(u), diroAdmin.health(u)]);
@@ -55,7 +130,7 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
         return base;
     }
   } catch (e) {
-    if (e instanceof BankError) return { signedIn: true as const, staff: staff.email, tab, q, mfaOn: false, forbidden: e.status === 403 || e.status === 401, error: e.message };
+    if (e instanceof BankError) return { signedIn: true as const, staff: staff.email, staffMode: staff.mode, tab, q, mfaOn: false, forbidden: e.status === 403 || e.status === 401, localOnly: false, error: e.message, chatUnread };
     throw e;
   }
 };

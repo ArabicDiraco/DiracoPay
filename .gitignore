@@ -24,3 +24,8 @@ backend/**/cms-install.json
 # local test chains for the wallet (chain data, keys of the local dev nodes)
 tools/wallet-devnet/.devnet/
 tools/wallet-devnet/node_modules
+
+# live chat local data and Swift SDK build artifacts
+.data/
+sdk/ios/DiracoLiveChat/.build/
+sdk/ios/DiracoLiveChat/.swiftpm/

@@ -4,14 +4,16 @@
   import '$lib/bank.css';
   import { dateTime } from '$lib/bank';
   import { diroMoney, statusLabel } from '$lib/diro';
+  import LiveChatPanel from '$lib/components/admin/LiveChatPanel.svelte';
+  import SiteContentPanel from '$lib/components/admin/SiteContentPanel.svelte';
 
-  /** DIRO operations for staff. Changes ask for a fresh authenticator code; nothing here moves money. */
+  /** DIRO operations, Live Chat & Content/Languages for staff. Changes ask for a fresh authenticator code; nothing here moves money. */
   export let data: PageData;
   export let form: ActionData;
 
   const tabs = [
     ['overview', 'Overview'], ['providers', 'Providers'], ['payments', 'Payments'], ['operations', 'Disputes and events'],
-    ['keys', 'API usage and audit'], ['ledger', 'Ledger'], ['security', 'Authenticator']
+    ['keys', 'API usage and audit'], ['ledger', 'Ledger'], ['chat', 'Live chat'], ['content', 'Content & Languages'], ['security', 'Authenticator']
   ];
   const METHODS = ['ideal', 'wero', 'bancontact', 'card', 'applepay', 'googlepay', 'sepa_debit'];
   const short = (d: string | null | undefined) => (d ? dateTime(d).replace(' UTC', '') : '');
@@ -39,9 +41,15 @@
     {:else if data.forbidden}
       <section class="bk-panel"><h2>Not for this account</h2><p>{data.error ?? 'This page is for DIRO staff.'}</p><form method="POST" action="?/signout"><button class="btn btn--secondary">Sign in with another account</button></form></section>
     {:else}
-      <nav class="bk-seg" aria-label="Operations">{#each tabs as [id, label]}<a href="?tab={id}" class:on={data.tab === id}>{label}</a>{/each}</nav>
+      <nav class="bk-seg" aria-label="Operations">
+        {#each tabs as [id, label]}
+          <a href="?tab={id}" class:on={data.tab === id}>
+            {label}{#if id === 'chat' && 'chatUnread' in data && data.chatUnread > 0}<span class="tab-badge">{data.chatUnread}</span>{/if}
+          </a>
+        {/each}
+      </nav>
 
-      {#if !data.mfaOn && data.tab !== 'security'}<p class="bk-sandbox">Switch on your authenticator under <a href="?tab=security">Authenticator</a>: changes here need a code from it.</p>{/if}
+      {#if !data.mfaOn && data.tab !== 'security' && data.tab !== 'chat' && data.tab !== 'content'}<p class="bk-sandbox">Switch on your authenticator under <a href="?tab=security">Authenticator</a>: changes here need a code from it.</p>{/if}
       {#if form && 'done' in form && form.done}<p class="alert alert--success" role="status">{form.done}</p>{/if}
       {#if form && 'message' in form && form.message}<p class="alert alert--error" role="alert">{form.message}</p>{/if}
       {#if data.error}<p class="alert alert--error" role="alert">{data.error}</p>{/if}
@@ -50,7 +58,29 @@
         <label class="code">Authenticator code for changes <input class="input" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" /></label>
       {/if}
 
-      {#if 'overview' in data && data.overview}
+      {#if 'localOnly' in data && data.localOnly}
+        <section class="bk-panel">
+          <h2>DIRO backend not connected</h2>
+          <p class="muted">You are signed in with local staff credentials. Start the .NET backend in <code>backend/</code> and sign in with a backend staff account to view providers, payments and the ledger.</p>
+          <p class="row">
+            <a class="btn btn--sm" href="?tab=chat">Open Live chat</a>
+            <a class="btn btn--secondary btn--sm" href="?tab=content">Open Content &amp; Languages</a>
+          </p>
+        </section>
+      {:else if 'chat' in data && data.chat}
+        <LiveChatPanel
+          staffEmail={data.staff}
+          siteUrl={data.chat.siteUrl}
+          initialConversations={data.chat.conversations}
+          initialCounts={data.chat.counts}
+          initialKeys={data.chat.keys}
+        />
+      {:else if 'content' in data && data.content}
+        <SiteContentPanel
+          initialSnapshot={data.content.snapshot}
+          initialDictionaries={data.content.dictionaries}
+        />
+      {:else if 'overview' in data && data.overview}
         {@const o = data.overview}
         <section class="bk-tiles">
           <div class="bk-tile"><span class="bk-asset">Merchants with payments</span><b>{o.merchants}</b><em>{o.customers} payer accounts</em></div>
@@ -205,4 +235,5 @@
   .bk-row > .bk-status { flex: none; }
   .bk-status.paid, .bk-status.refunded, .bk-status.partially_refunded { background: var(--ad-success-bg); color: #1d5737; }
   .bk-status.expired, .bk-status.disputed { background: var(--ad-error-bg); color: #8e1c1c; }
+  .tab-badge { display: inline-grid; place-items: center; margin-left: 0.4rem; min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; border-radius: 999px; background: var(--ad-ink); color: #ffffff; font-size: 0.7rem; font-weight: 700; vertical-align: middle; }
 </style>

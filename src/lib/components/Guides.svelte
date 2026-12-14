@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/stores';
   import { onDestroy, onMount } from 'svelte';
   import PostCard from './PostCard.svelte';
   import type { BlogPost } from '$lib/server/blog';
@@ -12,13 +13,14 @@
    * dots, arrows and swipe/scroll move it by hand.
    */
   type Art = 'steps' | 'invoice' | 'part' | 'currency' | 'receipts' | 'app';
-  const guides: { title: string; text: string; href: string; art: Art; dark: boolean }[] = [
-    { title: 'Paying an invoice in three steps', text: 'Enter the invoice number and amount, check everything on one page, then confirm. You get a receipt with its own number straight away.', href: '/pay', art: 'steps', dark: true },
-    { title: 'Where do I find my invoice number?', text: 'At the top of every DIRACO invoice, next to the date. It usually starts with INV-, and a link from the invoice fills it in for you.', href: '/help#q1', art: 'invoice', dark: false },
-    { title: 'Can I pay part of an invoice?', text: 'Yes. Enter the amount you pay now and mention it in the note, so the DIRACO team can match every part to the same invoice.', href: '/help#q4', art: 'part', dark: true },
-    { title: 'Euro, dirham or dollar', text: 'Pay in EUR, AED or USD. Use the currency shown on your invoice, so the amount matches exactly what DIRACO expects.', href: '/help#q2', art: 'currency', dark: false },
-    { title: 'Your receipts, always at hand', text: 'Every payment is listed under My payments. Search by invoice or receipt number, open a receipt and print it.', href: '/payments', art: 'receipts', dark: true },
-    { title: 'Diraco Pay on your home screen', text: 'Install Diraco Pay like an app: one tap to open, full screen, no app store needed. It works on iPhone and Android.', href: '/app', art: 'app', dark: false }
+  $: t = ($page.data.t ?? {}) as Record<string, string>;
+  $: guides = [
+    { title: t['home.guide1Title'] ?? 'Paying an invoice in three steps', text: t['home.guide1Text'] ?? 'Enter the invoice number and amount, check everything on one page, then confirm. You get a receipt with its own number straight away.', href: '/pay', art: 'steps' as Art, dark: true },
+    { title: t['home.guide2Title'] ?? 'Where do I find my invoice number?', text: t['home.guide2Text'] ?? 'At the top of every DIRACO invoice, next to the date. It usually starts with INV-, and a link from the invoice fills it in for you.', href: '/help#q1', art: 'invoice' as Art, dark: false },
+    { title: t['home.guide3Title'] ?? 'Can I pay part of an invoice?', text: t['home.guide3Text'] ?? 'Yes. Enter the amount you pay now and mention it in the note, so the DIRACO team can match every part to the same invoice.', href: '/help#q4', art: 'part' as Art, dark: true },
+    { title: t['home.guide4Title'] ?? 'Euro, dirham or dollar', text: t['home.guide4Text'] ?? 'Pay in EUR, AED or USD. Use the currency shown on your invoice, so the amount matches exactly what DIRACO expects.', href: '/help#q2', art: 'currency' as Art, dark: false },
+    { title: t['home.guide5Title'] ?? 'Your receipts, always at hand', text: t['home.guide5Text'] ?? 'Every payment is listed under My payments. Search by invoice or receipt number, open a receipt and print it.', href: '/payments', art: 'receipts' as Art, dark: true },
+    { title: t['home.guide6Title'] ?? 'Diraco Pay on your home screen', text: t['home.guide6Text'] ?? 'Install Diraco Pay like an app: one tap to open, full screen, no app store needed. It works on iPhone and Android.', href: '/app', art: 'app' as Art, dark: false }
   ];
 
   const INTERVAL = 6000;
@@ -49,12 +51,14 @@
 
   function goTo(i: number) {
     current = (i + pages) % pages;
-    track?.scrollTo({ left: current * cardWidth(), behavior: reduceMotion ? 'auto' : 'smooth' });
+    if (!track) return;
+    const sign = getComputedStyle(track).direction === 'rtl' ? -1 : 1;
+    track.scrollTo({ left: sign * current * cardWidth(), behavior: reduceMotion ? 'auto' : 'smooth' });
   }
 
   function onScroll() {
     if (!track) return;
-    current = Math.min(pages - 1, Math.round(track.scrollLeft / cardWidth()));
+    current = Math.min(pages - 1, Math.round(Math.abs(track.scrollLeft) / cardWidth()));
   }
 
   $: running = !paused && !hovering && !reduceMotion;
@@ -76,10 +80,9 @@
 
 <section class="guides" aria-roledescription="carousel" aria-label="Guides">
   <div class="guides-head">
-    <h2>New to Diraco Pay? Learn the basics</h2>
+    <h2>{$page.data.t?.['home.guidesTitle'] ?? 'New to Diraco Pay? Learn the basics'}</h2>
     <div class="guides-intro">
-      <p>Short guides on paying an invoice, part payments, currencies, receipts and the app, for first-time payers and regular ones.</p>
-      <a href={posts.length ? '/blog' : '/help'} class="btn btn--big">Read more</a>
+      <p>{$page.data.t?.['home.guidesIntro'] ?? 'Short guides on paying an invoice, part payments, currencies, receipts and the app, for first-time payers and regular ones.'}</p>
     </div>
   </div>
 
@@ -172,15 +175,9 @@
   }
 
   .guides-intro p {
-    margin: 0 0 1.75rem;
+    margin: 0;
     font-size: 1.0625rem;
     color: var(--ad-muted);
-  }
-
-  .btn--big {
-    min-height: 3.25rem;
-    padding: 0.875rem 1.75rem;
-    font-size: 1.0625rem;
   }
 
   .track {
@@ -532,10 +529,6 @@
   @media (max-width: 640px) {
     .guides {
       padding-top: 3rem;
-    }
-
-    .guides-intro .btn {
-      width: 100%;
     }
 
     /* cards run to the screen edge, first card on the 20px line */

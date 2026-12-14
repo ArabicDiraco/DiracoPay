@@ -25,7 +25,6 @@
     padding-top: 2.5rem;
     border-radius: var(--radius-xl);
     background: #ffffff;
-    border: 1px solid var(--ad-border);
     overflow: hidden;
   }
 

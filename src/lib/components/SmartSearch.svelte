@@ -133,7 +133,7 @@
     maxlength="80"
     autocomplete="off"
     spellcheck="false"
-    placeholder="Search invoice, receipt or question…"
+    placeholder={$page.data.t?.['nav.searchPlaceholder'] ?? 'Search invoice, receipt or question…'}
     aria-label="Search"
     role="combobox"
     aria-autocomplete="list"

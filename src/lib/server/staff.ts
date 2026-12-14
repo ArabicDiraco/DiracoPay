@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import { apiUrl, answer, BankError } from '$lib/server/bank';
 import { secureCookies } from '$lib/server/centralAuth';
@@ -7,13 +7,36 @@ import { secureCookies } from '$lib/server/centralAuth';
  * Staff sign-in for DIRO operations (/admin). Separate from the payer's Pay session on purpose: the backend never gives a
  * Pay session staff rights (DiracoPayController refuses non-user accounts), so staff sign in to the backend itself with
  * their staff account. The backend's tokens live in an encrypted, HttpOnly cookie for at most 8 hours, never in the page.
+ *
+ * When ADMIN_LOCAL_PASSWORD is explicitly configured in the environment (for standalone Live Chat or local dev without
+ * the .NET backend running), matching credentials create a local staff session scoped to Live Chat.
  */
 export const STAFF_COOKIE = 'diro_staff';
 const MAX_HOURS = 8;
 const TIMEOUT_MS = 10000;
 const STAFF_ROLES = new Set(['Admin', 'SuperAdmin', 5, 6] as (string | number)[]);
 
-interface StaffSession { accessToken: string; refreshToken: string; accessExpiresAt: number; until: number; email: string }
+interface StaffSession {
+  accessToken: string;
+  refreshToken: string;
+  accessExpiresAt: number;
+  until: number;
+  email: string;
+  mode?: 'diro' | 'local';
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const ha = createHash('sha256').update(a, 'utf8').digest();
+  const hb = createHash('sha256').update(b, 'utf8').digest();
+  return timingSafeEqual(ha, hb);
+}
+
+function localCredentials(): { email: string; password: string } | null {
+  const password = (process.env.ADMIN_LOCAL_PASSWORD || '').trim();
+  if (!password) return null;
+  const email = (process.env.ADMIN_LOCAL_EMAIL || 'admin@diraco.com').trim().toLowerCase();
+  return { email, password };
+}
 
 function key(): Buffer | null {
   const s = (process.env.SESSION_SECRET || '').trim();
@@ -61,9 +84,37 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 interface AuthAnswer { accessToken: string; refreshToken: string; expiresAtUtc: string; user: { email: string; role: string | number } }
 
 export async function staffSignIn(cookies: Cookies, email: string, password: string): Promise<void> {
-  const a = await post<AuthAnswer>('/api/v1/auth/login', { emailOrUsername: email, password });
-  if (!STAFF_ROLES.has(a.user.role)) throw new BankError(403, 'This account isn’t a staff account.');
-  write(cookies, { accessToken: a.accessToken, refreshToken: a.refreshToken, accessExpiresAt: Date.parse(a.expiresAtUtc) || Date.now() + 10 * 60_000, until: Date.now() + MAX_HOURS * 3600_000, email: a.user.email });
+  try {
+    const a = await post<AuthAnswer>('/api/v1/auth/login', { emailOrUsername: email, password });
+    if (!STAFF_ROLES.has(a.user.role)) throw new BankError(403, 'This account isn’t a staff account.');
+    write(cookies, {
+      accessToken: a.accessToken,
+      refreshToken: a.refreshToken,
+      accessExpiresAt: Date.parse(a.expiresAtUtc) || Date.now() + 10 * 60_000,
+      until: Date.now() + MAX_HOURS * 3600_000,
+      email: a.user.email,
+      mode: 'diro'
+    });
+    return;
+  } catch (err) {
+    const local = localCredentials();
+    if (local && err instanceof BankError && err.status === 503) {
+      if (safeEqual(email.trim().toLowerCase(), local.email) && safeEqual(password, local.password)) {
+        const until = Date.now() + MAX_HOURS * 3600_000;
+        write(cookies, {
+          accessToken: 'local',
+          refreshToken: 'local',
+          accessExpiresAt: until,
+          until,
+          email: local.email,
+          mode: 'local'
+        });
+        return;
+      }
+      throw new BankError(401, 'That email and password don’t match a staff account.');
+    }
+    throw err;
+  }
 }
 
 export function staffSignOut(cookies: Cookies) {
@@ -71,11 +122,12 @@ export function staffSignOut(cookies: Cookies) {
 }
 
 /** The signed-in staff member's access token (refreshed when it is about to run out), or null. */
-export async function staffToken(cookies: Cookies): Promise<{ token: string; email: string } | null> {
+export async function staffToken(cookies: Cookies): Promise<{ token: string; email: string; mode: 'diro' | 'local' } | null> {
   const v = cookies.get(STAFF_COOKIE);
   const s = v ? unseal(v) : null;
   if (!s) return null;
-  if (s.accessExpiresAt - Date.now() < 60_000) {
+  const mode: 'diro' | 'local' = s.mode === 'local' ? 'local' : 'diro';
+  if (mode === 'diro' && s.accessExpiresAt - Date.now() < 60_000) {
     try {
       const a = await post<AuthAnswer>('/api/v1/auth/refresh', { refreshToken: s.refreshToken });
       Object.assign(s, { accessToken: a.accessToken, refreshToken: a.refreshToken, accessExpiresAt: Date.parse(a.expiresAtUtc) || Date.now() + 10 * 60_000 });
@@ -85,7 +137,7 @@ export async function staffToken(cookies: Cookies): Promise<{ token: string; ema
       return null;
     }
   }
-  return { token: s.accessToken, email: s.email };
+  return { token: s.accessToken, email: s.email, mode };
 }
 
 /** A call to /api/v1/diro with the staff member's token. */

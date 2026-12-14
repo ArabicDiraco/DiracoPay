@@ -10,13 +10,13 @@
    * picture-and-text sections.
    * Colours stay in the house style (DESIGN.md): near-black actions, grey fills, no blue buttons.
    */
-  const strip = [
-    { title: 'EUR', text: 'Euro' },
-    { title: 'AED', text: 'UAE dirham' },
-    { title: 'USD', text: 'US dollar' },
-    { title: 'Receipt', text: 'Printable, with its own number' },
-    { title: 'Search', text: 'By invoice or receipt number' },
-    { title: 'Sign in', text: 'With your DIRACO account' }
+  $: strip = [
+    { title: data.t['home.strip1Title'], text: data.t['home.strip1Text'] },
+    { title: data.t['home.strip2Title'], text: data.t['home.strip2Text'] },
+    { title: data.t['home.strip3Title'], text: data.t['home.strip3Text'] },
+    { title: data.t['home.strip4Title'], text: data.t['home.strip4Text'] },
+    { title: data.t['home.strip5Title'], text: data.t['home.strip5Text'] },
+    { title: data.t['home.strip6Title'], text: data.t['home.strip6Text'] }
   ];
 
   const sampleRows = [
@@ -47,12 +47,12 @@
   <!-- Hero -->
   <section class="hero">
     <div class="hero-text">
-      <h1>Paying DIRACO invoices made easy.</h1>
-      <p class="lead">Pay any DIRACO invoice in euro, dirham or dollar, from any device. <strong>Done in about a minute.</strong></p>
-      <p class="lead">For companies and people who receive an invoice from DIRACO.</p>
+      <h1>{data.t['home.heroTitle']}</h1>
+      <p class="lead">{data.t['home.heroLead1']}</p>
+      <p class="lead">{data.t['home.heroLead2']}</p>
       <div class="actions">
-        <a href="/pay" class="btn">Pay an invoice</a>
-        <a href="#how" class="btn btn--secondary">See how it works</a>
+        <a href="/pay" class="btn">{data.t['home.ctaPrimary']}</a>
+        <a href="#how" class="btn btn--secondary">{data.t['home.ctaSecondary']}</a>
       </div>
     </div>
 
@@ -70,8 +70,8 @@
   <!-- What you can pay with -->
   <section class="strip">
     <div class="strip-intro">
-      <p><strong>Three currencies and every DIRACO invoice</strong> can be paid here today.</p>
-      <a href="/help" class="btn btn--secondary btn--small">Read the help <span aria-hidden="true">›</span></a>
+      <p><strong>{data.t['home.stripStrong']}</strong> {data.t['home.stripRest']}</p>
+      <a href="/help" class="btn btn--secondary btn--small">{data.t['home.stripHelpBtn']} <span aria-hidden="true">›</span></a>
     </div>
     <ul class="strip-grid">
       {#each strip as item}
@@ -90,8 +90,8 @@
   <section class="cols">
     <div class="col">
       <span class="col-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M9 8h6M9 12h6M9 16h3" /></svg></span>
-      <h3>Check before you pay</h3>
-      <p>Every detail on one page before you confirm. Go back to change anything. <a href="/pay">Pay an invoice <span aria-hidden="true">›</span></a></p>
+      <h3>{data.t['home.col1Title']}</h3>
+      <p>{data.t['home.col1Text']} <a href="/pay">{data.t['home.col1Link']} <span aria-hidden="true">›</span></a></p>
       <div class="demo demo-fade" aria-hidden="true">
         <dl class="demo-list">
           {#each sampleRows as row}
@@ -103,12 +103,12 @@
 
     <div class="col">
       <span class="col-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg></span>
-      <h3>Receipts you can find again</h3>
-      <p>Each payment gets a receipt number. Search by invoice or receipt. <a href="/payments">My payments <span aria-hidden="true">›</span></a></p>
+      <h3>{data.t['home.col2Title']}</h3>
+      <p>{data.t['home.col2Text']} <a href="/payments">{data.t['home.col2Link']} <span aria-hidden="true">›</span></a></p>
       <div class="demo demo-fade" aria-hidden="true">
         <div class="demo-search">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.2" y2="16.2" /></svg>
-          Search receipts…
+          {data.t['home.col2Search']}
         </div>
         <ul class="demo-receipts">
           {#each sampleReceipts as r}
@@ -120,13 +120,13 @@
 
     <div class="col">
       <span class="col-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 3.2 6.4L4 20l1.1-3.6A7.9 7.9 0 0 1 4 12z" /></svg></span>
-      <h3>Help from real people</h3>
-      <p>Questions about an invoice? The DIRACO team helps you with it. <a href="/help">Help <span aria-hidden="true">›</span></a></p>
+      <h3>{data.t['home.col3Title']}</h3>
+      <p>{data.t['home.col3Text']} <a href="/help">{data.t['home.col3Link']} <span aria-hidden="true">›</span></a></p>
       <div class="demo chat" aria-hidden="true">
-        <p class="bubble in">I paid part of INV-2026-0142 last week. How do I pay the rest?</p>
-        <p class="bubble out">Pay the remaining amount with the same invoice number, and add “rest payment” in the note.</p>
-        <p class="bubble out">Your receipt numbers keep both payments together.</p>
-        <p class="bubble in short">Great, done!</p>
+        <p class="bubble in">{data.t['home.chat1']}</p>
+        <p class="bubble out">{data.t['home.chat2']}</p>
+        <p class="bubble out">{data.t['home.chat3']}</p>
+        <p class="bubble in short">{data.t['home.chat4']}</p>
       </div>
     </div>
   </section>
@@ -139,14 +139,14 @@
       <div class="float-card">
         <span class="float-strike">INV-2026-0142</span>
         <span class="float-dot"></span>
-        <strong>€ 1,250.00 paid to DIRACO</strong>
+        <strong>{data.t['home.feat1Float']}</strong>
       </div>
     </div>
     <div class="feature-text">
-      <span class="pill-label"><img src="/favicon.svg" alt="" width="18" height="18" /> DIRACO PAY</span>
-      <h2>No paperwork, just a receipt.</h2>
-      <p>Enter your invoice number and amount, check everything on one page, and keep a receipt with its own number. Done in about a minute.</p>
-      <a href="/pay" class="btn btn--big">Pay an invoice</a>
+      <span class="pill-label"><img src="/favicon.svg" alt="" width="18" height="18" /> {data.t['home.feat1Pill']}</span>
+      <h2>{data.t['home.feat1Title']}</h2>
+      <p>{data.t['home.feat1Text']}</p>
+      <a href="/pay" class="btn btn--big">{data.t['home.feat1Btn']}</a>
     </div>
   </section>
 
@@ -157,14 +157,14 @@
       </div>
       <div class="float-card">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.2" y2="16.2" /></svg>
-        <strong>Search “0142” finds your receipt</strong>
+        <strong>{data.t['home.feat2Float']}</strong>
       </div>
     </div>
     <div class="feature-text">
-      <span class="pill-label"><img src="/favicon.svg" alt="" width="18" height="18" /> GET THE APP</span>
-      <h2>Your receipts, always at hand.</h2>
-      <p>Put Diraco Pay on your home screen. Search by invoice or receipt number, and sign in with your DIRACO account to have your details filled in.</p>
-      <a href="/app" class="btn btn--big">Get the App</a>
+      <span class="pill-label"><img src="/favicon.svg" alt="" width="18" height="18" /> {data.t['home.feat2Pill']}</span>
+      <h2>{data.t['home.feat2Title']}</h2>
+      <p>{data.t['home.feat2Text']}</p>
+      <a href="/app" class="btn btn--big">{data.t['home.feat2Btn']}</a>
     </div>
   </section>
 </div>
@@ -201,10 +201,6 @@
     margin: 1.25rem 0 0;
     max-width: 26rem;
     color: var(--ad-text);
-  }
-
-  .lead strong {
-    color: var(--ad-ink);
   }
 
   .hero .actions {

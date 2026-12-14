@@ -1,16 +1,40 @@
 <script lang="ts">
+  import { invalidateAll } from '$app/navigation';
   import { page } from '$app/stores';
+  import type { SiteLanguage } from '$lib/siteContent';
   import SmartSearch from './SmartSearch.svelte';
 
   /** Signed in at auth.diraco.com, or null. */
   export let user: { displayName: string; email: string; avatarUrl: string | null } | null = null;
   /** Account page on auth.diraco.com, where the payer changes profile and password. */
   export let accountUrl: string | null = null;
+  export let lang: SiteLanguage = { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr', enabled: true };
+  export let languages: SiteLanguage[] = [];
+  export let t: Record<string, string> = {};
 
-  const links = [
-    { href: '/personal', label: 'Personal' },
-    { href: '/business', label: 'Business' }
+  $: links = [
+    { href: '/personal', label: t['nav.personal'] ?? 'Personal' },
+    { href: '/business', label: t['nav.business'] ?? 'Business' }
   ];
+
+  let switchingLang = false;
+
+  async function switchLanguage(code: string) {
+    if (switchingLang || code === lang.code) return;
+    switchingLang = true;
+    try {
+      const res = await fetch('/api/lang', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ lang: code })
+      });
+      if (res.ok) {
+        await invalidateAll();
+      }
+    } finally {
+      switchingLang = false;
+    }
+  }
 
   /**
    * The person icon (as on the main site). Signed out it signs in at auth.diraco.com and comes
@@ -48,8 +72,23 @@
       {/each}
     </nav>
     <div class="user">
+      {#if languages.length > 1}
+        <div class="lang-switch" role="group" aria-label="Language">
+          {#each languages as item (item.code)}
+            <button
+              type="button"
+              class="lang-btn"
+              class:active={lang.code === item.code}
+              disabled={switchingLang}
+              on:click={() => switchLanguage(item.code)}
+            >
+              {item.code === 'en' ? 'EN' : item.nativeName}
+            </button>
+          {/each}
+        </div>
+      {/if}
       <!-- phones only: install Diraco Pay on the home screen -->
-      <a href="/app" class="get-app">Get the App</a>
+      <a href="/app" class="get-app">{t['nav.getApp'] ?? 'Get the App'}</a>
       {#if user}
         <button type="button" class="user-btn" class:active={menuOpen} on:click|stopPropagation={() => (menuOpen = !menuOpen)} aria-expanded={menuOpen} aria-haspopup="menu" aria-controls={menuId} aria-label="Account menu">
           <img src={user.avatarUrl || '/icons/user.png'} alt="" width="32" height="32" />
@@ -61,12 +100,12 @@
               <span>{user.email}</span>
               {#if $page.data.membership}<span class="acct">{$page.data.membership.type === 'business' ? $page.data.membership.displayName : 'Personal account'} · <span class="ref">{$page.data.membership.reference}</span></span>{/if}
             </div>
-            <a href="/dashboard" class="dropdown-item" role="menuitem">Dashboard</a>
-            <a href="/payments" class="dropdown-item" role="menuitem">My payments</a>
-            <a href="/help" class="dropdown-item" role="menuitem" class:current={isActive('/help', path)}>Help</a>
-            {#if accountUrl}<a href={accountUrl} class="dropdown-item" role="menuitem">Account settings</a>{/if}
+            <a href="/dashboard" class="dropdown-item" role="menuitem">{t['nav.dashboard'] ?? 'Dashboard'}</a>
+            <a href="/payments" class="dropdown-item" role="menuitem">{t['nav.myPayments'] ?? 'My payments'}</a>
+            <a href="/help" class="dropdown-item" role="menuitem" class:current={isActive('/help', path)}>{t['nav.help'] ?? 'Help'}</a>
+            {#if accountUrl}<a href={accountUrl} class="dropdown-item" role="menuitem">{t['nav.accountSettings'] ?? 'Account settings'}</a>{/if}
             <form action="/auth/logout" method="POST">
-              <button type="submit" class="dropdown-item danger" role="menuitem">Sign out</button>
+              <button type="submit" class="dropdown-item danger" role="menuitem">{t['nav.signOut'] ?? 'Sign out'}</button>
             </form>
           </div>
         {/if}
@@ -301,5 +340,34 @@
     .get-app {
       display: inline-flex;
     }
+  }
+
+  .lang-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.2rem;
+    border-radius: 999px;
+    background: var(--ad-fill);
+  }
+
+  .lang-btn {
+    border: 0;
+    background: transparent;
+    color: var(--ad-muted);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.28rem 0.55rem;
+    border-radius: 999px;
+    cursor: pointer;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .lang-btn.active {
+    background: #ffffff;
+    color: var(--ad-ink);
+    box-shadow: 0 0 0 1px var(--ad-border);
   }
 </style>
