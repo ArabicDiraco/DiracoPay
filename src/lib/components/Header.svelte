@@ -8,7 +8,7 @@
   export let accountUrl: string | null = null;
 
   const links = [
-    { href: '/particulieren', label: 'Particulieren' },
+    { href: '/personal', label: 'Personal' },
     { href: '/business', label: 'Business' }
   ];
 
@@ -293,7 +293,7 @@
       right: var(--gutter);
     }
 
-    /* phones: no Particulieren / Business in the bar; the bar keeps Get the App and the person icon */
+    /* phones: no Personal / Business in the bar; the bar keeps Get the App and the person icon */
     .nav {
       display: none;
     }

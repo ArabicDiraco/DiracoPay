@@ -88,7 +88,7 @@
     <p>Sign in with your DIRACO account, add your company, and start with payment links.</p>
     <div class="actions">
       <a href="/dashboard/business" class="btn btn--big">Open a business account</a>
-      <a href="/particulieren" class="btn btn--secondary btn--big">Diraco Pay for Particulieren</a>
+      <a href="/personal" class="btn btn--secondary btn--big">Diraco Pay for Personal</a>
     </div>
   </section>
 </div>

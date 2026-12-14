@@ -3,7 +3,7 @@
   import ScreenFeature from '$lib/components/app/ScreenFeature.svelte';
   import ScreenRow from '$lib/components/app/ScreenRow.svelte';
 
-  /** Particulieren (personal): what the Diraco Pay app does for people, shown with real screens of the Diro app. */
+  /** Personal: what the Diraco Pay app does for people, shown with real screens of the Diro app. */
   const everyday = [
     { screen: 'payments', label: 'Payments', text: 'Send to a contact, receive with your pay link, or pay a link by scanning its QR code.' },
     { screen: 'cards', label: 'Cards', text: 'A digital card straight away and a physical card. Lock either one with a tap.' },
@@ -20,14 +20,14 @@
 </script>
 
 <svelte:head>
-  <title>Particulieren — Diraco Pay</title>
+  <title>Personal — Diraco Pay</title>
   <meta name="description" content="Diraco Pay for people: accounts in dirham, euro, dollar and pound, cards, payments, exchange and transfers abroad, in one app." />
 </svelte:head>
 
 <div class="frame">
   <section class="split-hero">
     <div>
-      <p class="kicker">Particulieren</p>
+      <p class="kicker">Personal</p>
       <h1>Your money, in one app</h1>
       <p class="lead">Diraco Pay gives you an account, a card and every way to pay and get paid, on your phone. Open it in a few minutes.</p>
       <ul class="checks">
