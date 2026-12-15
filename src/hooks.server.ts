@@ -1,7 +1,9 @@
-import type { Handle } from '@sveltejs/kit';
+import { redirect, type Handle } from '@sveltejs/kit';
 import { getBearerUser, getSessionUser } from '$lib/server/session';
 import { secureCookies } from '$lib/server/centralAuth';
 import { LANG_COOKIE, siteContent } from '$lib/server/siteContent';
+import { hub } from '$lib/server/gateway';
+import { PAIR_COOKIE } from '$lib/server/gateway/http';
 
 /** Who is signed in (through auth.diraco.com) and which display language is active, for every page. */
 export const handle: Handle = async ({ event, resolve }) => {
@@ -11,6 +13,22 @@ export const handle: Handle = async ({ event, resolve }) => {
   event.locals.user = bearer
     ? getBearerUser(bearer)
     : await getSessionUser(event.cookies).catch(() => null);
+
+  // The bank on this website opens only through the Wireless Gateway: a browser paired with the
+  // person's iPhone (AUTHENTIC approval + direct, encrypted local connection), while both stay online.
+  const path = event.url.pathname;
+  event.locals.gateway = null;
+  if (path === '/dashboard' || path.startsWith('/dashboard/')) {
+    const gate = hub.gate(event.locals.user, event.cookies.get(PAIR_COOKIE));
+    if (!gate.ok) {
+      if (event.request.method !== 'GET' && event.request.method !== 'HEAD') {
+        return new Response('The Wireless Gateway is not connected.', { status: 403 });
+      }
+      const target = new URLSearchParams({ reason: gate.reason, returnTo: path });
+      redirect(303, `/gateway?${target}`);
+    }
+    event.locals.gateway = { pairingId: gate.pairing.id, phone: gate.gateway.deviceName, state: gate.pairing.state };
+  }
 
   const queryLang = event.url.searchParams.get('lang');
   const cookieLang = event.cookies.get(LANG_COOKIE);

@@ -14,6 +14,7 @@
   "dependencies": {
     "@authic/dotcode": "file:./vendor/authic-dotcode",
     "@authic/login-server": "file:./vendor/authic-login-server",
+    "@noble/hashes": "^1.8.2",
     "@prysel/sso": "file:./vendor/prysel-sso",
     "@sveltejs/adapter-node": "^5.2.11",
     "@tetherto/wdk": "1.0.0-beta.24",
