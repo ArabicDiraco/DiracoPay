@@ -21,12 +21,13 @@
     '.authentic-btn:hover{background:#0d2433}.authentic-btn:focus-visible{outline:3px solid #00C985;outline-offset:2px}.authentic-btn[disabled]{opacity:.6;cursor:default}' +
     '.authentic-btn.outline{background:#fff;color:#171717;border:1px solid #E9EBEF;margin-top:10px}' +
     '.authentic-mark{width:24px;height:24px;border-radius:6px;display:block;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.16)}' +
-    '.authentic-card{border:1px solid #E9EBEF;border-radius:14px;padding:20px;text-align:center;background:#fff}' +
+    '.authentic-card{border:0;border-radius:14px;padding:8px 0 4px;text-align:center;background:#fff}' +
     '.authentic-qr{width:240px;height:240px;margin:4px auto 12px;display:block;image-rendering:auto}' +
     '.authentic-code{font-size:26px;font-weight:700;letter-spacing:2px;color:#112E40;font-variant-numeric:tabular-nums;margin:6px 0}' +
     '.authentic-s{font-size:13px;color:#858B95;line-height:1.45}.authentic-ok{color:#00794F}.authentic-err{color:#D92D4A}' +
     '.authentic-cancel{margin-top:12px;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:#1E4FA0;cursor:pointer}' +
-    '.authentic-title{font-size:16px;font-weight:600;margin:0 0 6px}';
+    '.authentic-title{font-size:16px;font-weight:600;margin:0 0 6px}' +
+    '.authentic-app{margin-top:16px}.authentic-app .authentic-s{margin:0 0 8px}';
 
   function injectCss() {
     var existing = document.getElementById('authentic-login-css');
@@ -61,7 +62,7 @@
   function mount(target, options) {
     var root = typeof target === 'string' ? document.querySelector(target) : target;
     if (!root) throw new Error('AuthenticLogin: element not found');
-    var o = Object.assign({ label: 'Log in with AUTHENTIC', pollMs: 1500, channel: isPhone() ? 'app' : 'qr' }, options || {});
+    var o = Object.assign({ label: 'Log in with AUTHENTIC', pollMs: 1500, channel: 'qr', appButton: isPhone() }, options || {});
     injectCss();
     root.classList.add('authentic');
     var timer = null, tick = null, stopped = false, run = 0;
@@ -87,7 +88,7 @@
 
     function idle() {
       clear();
-      root.appendChild(button(o.label, '', start));
+      root.appendChild(button(o.label, '', function () { start(); }));
     }
 
     function message(title, text, cls, retry) {
@@ -96,25 +97,28 @@
       c.appendChild(el('p', 'authentic-title ' + (cls || ''), title));
       if (text) c.appendChild(el('p', 'authentic-s', text));
       root.appendChild(c);
-      if (retry) root.appendChild(button('Try again', 'outline', start));
+      if (retry) root.appendChild(button('Try again', 'outline', function () { start(); }));
     }
 
-    function start() {
+    // A web page can't tell whether the AUTHENTIC app is installed, so phones get the code AND a button:
+    // the button starts a new "app" request, which AUTHENTIC returns to this site after Face ID.
+    function start(channel) {
+      var ch = channel === 'app' ? 'app' : o.channel;
       clear();
       var b = button('Starting…', '', function () {});
       b.disabled = true;
       root.appendChild(b);
       fetch(o.startUrl, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ channel: o.channel }) })
+        body: JSON.stringify({ channel: ch }) })
         .then(function (r) { if (!r.ok) throw new Error('start ' + r.status); return r.json(); })
-        .then(show)
+        .then(function (req) { show(req, ch); })
         .catch(function () { message('Couldn’t start', 'Check your connection and try again.', 'authentic-err', true); });
     }
 
-    function show(req) {
+    function show(req, ch) {
       clear();
       var c = el('div', 'authentic-card');
-      if (o.channel === 'qr') {
+      if (ch === 'qr') {
         c.appendChild(el('p', 'authentic-title', 'Scan with the AUTHENTIC app'));
         var img = el('img', 'authentic-qr');
         // As an <img>, the SVG can't run script. Prefer the round Dot Code v3 SVG when present.
@@ -130,7 +134,13 @@
       var left = el('p', 'authentic-s');
       c.appendChild(left);
       root.appendChild(c);
-      if (o.channel === 'app') {
+      if (ch === 'qr' && o.appButton) {
+        var app = el('div', 'authentic-app');
+        app.appendChild(el('p', 'authentic-s', 'AUTHENTIC on this phone?'));
+        app.appendChild(button('Open the AUTHENTIC app', '', function () { start('app'); }));
+        root.appendChild(app);
+      }
+      if (ch === 'app') {
         // Only follow an AUTHENTIC app link (or https fallback), never javascript:/data: from a bad response.
         var appLink = safeAppLink(req.appLink);
         if (!appLink) return message('Couldn’t start', 'Unexpected sign-in link. Please try again.', 'authentic-err', true);
@@ -190,5 +200,5 @@
     return { start: start, destroy: function () { stopped = true; clear(); } };
   }
 
-  global.AuthenticLogin = { mount: mount, version: '3.0.0' };
+  global.AuthenticLogin = { mount: mount, version: '3.1.0' };
 })(typeof window !== 'undefined' ? window : this);

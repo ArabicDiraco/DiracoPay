@@ -47,12 +47,12 @@
     });
   }
 
-  const WIDGET_SRC = '/authentic-login.js?v=3';
+  const WIDGET_SRC = '/authentic-login.js?v=4';
 
   onMount(() => {
     if (!data.authenticConfigured) return;
     const loaded = (window as unknown as { AuthenticLogin?: AuthenticGlobal & { version?: string } }).AuthenticLogin;
-    if (loaded?.version === '3.0.0') {
+    if (loaded?.version === '3.1.0') {
       mountWidget();
       return;
     }
@@ -174,7 +174,6 @@
     width: 100%;
     max-width: 26rem;
     padding: 2.5rem 2rem;
-    border: 1px solid var(--ad-line);
     border-radius: 1.25rem;
     background: #ffffff;
     text-align: center;
