@@ -2,6 +2,7 @@
   import { page } from '$app/stores';
   import '$lib/bank.css';
   import AccountSwitch from '$lib/components/bank/AccountSwitch.svelte';
+  import GatewayBar from '$lib/components/bank/GatewayBar.svelte';
 
   /**
    * Shell for every dashboard page (the Diraco Pay banking app), in two shapes:
@@ -24,6 +25,8 @@
     { href: '/dashboard/card', label: 'Card', icon: 'M3 6h18v12H3zM3 10h18M7 15h4' },
     { href: '/dashboard/wallet', label: 'Wallet', icon: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M16 13h2' },
     { href: '/dashboard/receipts', label: 'Invoices', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' },
+    { href: '/dashboard/files', label: 'Files', icon: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6' },
+    { href: '/dashboard/security', label: 'Security', icon: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4' },
     { href: '/dashboard/profile', label: 'Profile', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' }
   ];
   const businessMenu = [
@@ -35,7 +38,9 @@
     { href: '/dashboard/send', label: 'Payouts', icon: 'M5 12h14M13 6l6 6-6 6' },
     { href: '/dashboard/card', label: 'Cards', icon: 'M3 6h18v12H3zM3 10h18M7 15h4' },
     { href: '/dashboard/team', label: 'Team', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6' },
-    { href: '/dashboard/activity', label: 'Activity', icon: 'M3 12h4l3-8 4 16 3-8h4' }
+    { href: '/dashboard/activity', label: 'Activity', icon: 'M3 12h4l3-8 4 16 3-8h4' },
+    { href: '/dashboard/files', label: 'Files', icon: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6' },
+    { href: '/dashboard/security', label: 'Security', icon: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4' }
   ];
   const more = [
     { href: '/help', label: 'Help', icon: 'M12 18h.01M9.1 9a3 3 0 1 1 4.2 2.7c-.8.4-1.3 1.1-1.3 2v.3M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z' },
@@ -77,7 +82,10 @@
           </form>
         </nav>
       </aside>
-      <div class="page"><slot /></div>
+      <div class="page">
+        {#if $page.data.gateway}<GatewayBar phone={$page.data.gateway.phone} />{/if}
+        <slot />
+      </div>
     </div>
   </div>
 {:else}
@@ -93,7 +101,10 @@
         <div class="head-switch"><AccountSwitch dense /></div>
       </div>
     </header>
-    <div class="container page wide"><slot /></div>
+    <div class="container page wide">
+      {#if $page.data.gateway}<GatewayBar phone={$page.data.gateway.phone} />{/if}
+      <slot />
+    </div>
   </div>
 {/if}
 

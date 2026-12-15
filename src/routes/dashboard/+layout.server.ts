@@ -27,5 +27,14 @@ export const load: LayoutServerLoad = async ({ locals, cookies, url, depends }) 
       bankError = e instanceof BankError ? e.message : 'Banking is unavailable right now.';
     }
   }
-  return { receipts, testMode: TEST_MODE, bankConfigured: bankConfigured(), memberships, membership, overview, bankError };
+  return {
+    receipts,
+    testMode: TEST_MODE,
+    bankConfigured: bankConfigured(),
+    memberships,
+    membership,
+    overview,
+    bankError,
+    gateway: locals.gateway
+  };
 };

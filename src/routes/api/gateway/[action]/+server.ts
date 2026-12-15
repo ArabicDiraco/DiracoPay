@@ -12,6 +12,7 @@ import type { VerifiedLogin } from '@authic/login-server';
  * Wireless Gateway API for the browser (cookie diraco_gw binds the browser to its pairing).
  *
  *   POST pair          start: AUTHENTIC QR request; sets the pairing cookie
+ *   GET  state         the pairing's state now, and the event cursor
  *   GET  events        ?after=  long-poll (25 s): state changes and the phone's SDP offer
  *   POST signal        { kind: answer|bye, sdp? }
  *   POST confirm       { cb }   DWP channel binding
@@ -31,6 +32,11 @@ function pairing(cookies: Parameters<RequestHandler>[0]['cookies']): PairingReco
 
 export const GET: RequestHandler = async (event) => {
   try {
+    if (event.params.action === 'state') {
+      const p = pairing(event.cookies);
+      await hub.advance(p);
+      return json({ state: hub.publicState(p), cursor: p.mailbox.cursor }, { headers: NO_STORE });
+    }
     if (event.params.action !== 'events') return json({ error: 'not_found' }, { status: 404, headers: NO_STORE });
     const p = pairing(event.cookies);
     const after = Number(event.url.searchParams.get('after') ?? '0') || 0;
