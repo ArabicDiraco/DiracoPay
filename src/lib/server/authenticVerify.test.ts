@@ -2,7 +2,6 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AuthenticLogin, type LoginRequestState } from '@authic/login-server';
 import { consumePendingLogin, createPendingLogin, resetAuthenticStoresForTests, verifyLoginApproval, type PendingAuthenticLogin } from './authenticAuth';
-import { approverMatches, transactionLine } from './paymentApproval';
 
 /**
  * Every way an AUTHENTIC approval can be wrong: bad signature, wrong client, wrong code, expired or
@@ -80,10 +79,6 @@ describe('login approval', () => {
 describe('payment approval', () => {
   const tx = { amount: '1250', currency: 'AED', recipient: 'Hans Becker DE89…3000' };
 
-  it('formats the line exactly as AUTHENTIC signs it', () => {
-    expect(transactionLine(tx)).toBe('1250.00 AED to Hans Becker DE89…3000');
-  });
-
   it('accepts the exact transaction', () => {
     expect(client.verifyApproval(approved({ tx: '1250.00 AED to Hans Becker DE89…3000' }), { id: ID, transaction: tx }).subject).toBe('sub-1');
   });
@@ -96,13 +91,5 @@ describe('payment approval', () => {
 
   it('rejects a login approval used as a payment approval', () => {
     expect(() => client.verifyApproval(approved(), { id: ID, transaction: tx })).toThrow(/differ/i);
-  });
-
-  it('only accepts the signed-in payer as approver', () => {
-    expect(approverMatches({ userId: 'sub-1', userEmail: 'sara@example.com', loginMethod: 'authentic' }, { subject: 'sub-1' })).toBe(true);
-    expect(approverMatches({ userId: 'sub-1', userEmail: 'sara@example.com', loginMethod: 'authentic' }, { subject: 'sub-2', email: 'sara@example.com' })).toBe(false);
-    expect(approverMatches({ userId: 'u-9', userEmail: 'sara@example.com', loginMethod: 'central' }, { subject: 'x', email: 'SARA@example.com' })).toBe(true);
-    expect(approverMatches({ userId: 'u-9', userEmail: 'sara@example.com', loginMethod: 'central' }, { subject: 'x', email: 'other@example.com' })).toBe(false);
-    expect(approverMatches({ userId: 'u-9', userEmail: '', loginMethod: 'central' }, { subject: 'x', email: '' })).toBe(false);
   });
 });

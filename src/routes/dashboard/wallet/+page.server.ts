@@ -1,9 +1,8 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { walletSettings, walletUserKey } from '$lib/server/wallet';
 
-/** The self-custodial wallet runs in the browser; the server only says which networks exist. */
+/** Crypto wallets, to look at. Sending crypto is done in the Diro app. */
 export const load: PageServerLoad = async ({ locals, url }) => {
   if (!locals.user) redirect(303, `/auth?redirectTo=${encodeURIComponent(url.pathname)}`);
-  return { wallet: walletSettings(), walletUser: walletUserKey(locals.user.id) };
+  return {};
 };

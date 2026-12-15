@@ -1,22 +1,15 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { enhance } from '$app/forms';
-  import type { ActionData, PageData } from './$types';
+  import type { PageData } from './$types';
   import { amountText, ASSET_NAMES, dateTime, NETWORK_NAMES } from '$lib/bank';
   import BankGate from '$lib/components/bank/BankGate.svelte';
   import SalesChart from '$lib/components/bank/SalesChart.svelte';
+  import InApp from '$lib/components/bank/InApp.svelte';
 
   /** Sales of a business: totals per currency, sales per day, and every payment as a table, filterable by link. */
   export let data: PageData;
-  export let form: ActionData;
 
-  $: canRefund = ['owner', 'admin', 'approver'].includes($page.data.membership?.role ?? '');
-  let refunding = '';
-  const refundable = (x: { method: string; refunded?: string | null }) => x.method === 'card' && !x.refunded;
-  function confirmRefund(e: SubmitEvent, x: { amount: string; currency: string; payerName: string }) {
-    if (!confirm(`Refund ${x.amount} ${x.currency} to ${x.payerName}? The full amount goes back to their card and comes off your balance.`)) e.preventDefault();
-  }
 
   $: active = $page.data.overview?.customer.status === 'active';
   $: business = $page.data.membership?.type === 'business';
@@ -76,8 +69,6 @@
       {/if}
     </section>
 
-    {#if form && 'refunded' in form && form.refunded}<p class="alert alert--success" role="status">Refunded: {form.refunded}</p>{/if}
-    {#if form && 'message' in form && form.message}<p class="alert alert--error" role="alert">{form.message}</p>{/if}
     <section class="bk-panel rise" style="--d: 120ms" aria-labelledby="pay-title">
       <div class="top">
         <h2 id="pay-title">Payments{p ? ` (${p.total})` : ''}</h2>
@@ -103,13 +94,6 @@
                   <td class="num">
                     {#if x.refunded}<s>+{amountText(x.net, x.currency)}</s><span class="sub">Refunded</span>
                     {:else}<span class="in">+{amountText(x.net, x.currency)}</span>{/if}
-                    {#if canRefund && refundable(x)}
-                      <form method="POST" action="?/refund" class="refund" on:submit={(e) => confirmRefund(e, x)}
-                        use:enhance={() => { refunding = x.id; return async ({ update }) => { refunding = ''; await update({ reset: false }); }; }}>
-                        <input type="hidden" name="id" value={x.id} />
-                        <button class="link" disabled={refunding === x.id} aria-label="Refund {x.amount} {x.currency} to {x.payerName}">{refunding === x.id ? 'Refunding…' : 'Refund'}</button>
-                      </form>
-                    {/if}
                   </td>
                 </tr>
               {/each}
@@ -122,13 +106,6 @@
               <span class="bk-icon" aria-hidden="true">{x.method === 'card' ? '▭' : '◈'}</span>
               <span class="bk-what"><b>{x.payerName}</b><em>{x.linkTitle} · {method(x)} · {dateTime(x.createdAtUtc)}</em></span>
               <span class="bk-amt" class:in={!x.refunded}>{#if x.refunded}Refunded{:else}+{amountText(x.amount, x.currency)} {x.currency}{/if}
-                {#if canRefund && refundable(x)}
-                  <form method="POST" action="?/refund" class="refund" on:submit={(e) => confirmRefund(e, x)}
-                    use:enhance={() => { refunding = x.id; return async ({ update }) => { refunding = ''; await update({ reset: false }); }; }}>
-                    <input type="hidden" name="id" value={x.id} />
-                    <button class="link" disabled={refunding === x.id} aria-label="Refund {x.amount} {x.currency} to {x.payerName}">{refunding === x.id ? 'Refunding…' : 'Refund'}</button>
-                  </form>
-                {/if}
               </span>
             </li>
           {/each}
@@ -144,6 +121,8 @@
         <p class="bk-empty">No payments yet{data.linkId ? ' on this link' : ''}.</p>
       {/if}
     </section>
+
+    <InApp compact title="Refunds are done in the Diro app" text="An owner, admin or approver refunds a card payment in the Diro app. The refund then shows here too." />
   {/if}
 </div>
 
@@ -172,9 +151,6 @@
   .tbl .sub { display: block; font-size: 0.75rem; font-weight: 400; color: var(--ad-muted); }
   .tbl .ttl { max-width: 9rem; }
   .tbl .pw { white-space: nowrap; }
-  .refund { margin-top: 0.25rem; text-align: right; }
-  .refund .link { padding: 0; border: 0; background: none; font: inherit; font-size: 0.75rem; font-weight: 600; color: var(--ad-text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-  .refund .link:disabled { color: var(--ad-muted); cursor: default; }
   .tbl s { color: var(--ad-muted); font-weight: 400; }
   .tbl .one { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tbl th:first-child::after { content: ' (UTC)'; font-weight: 400; }

@@ -46,7 +46,6 @@ Set on the Pay site (values from the owner, never in the repository):
 | `AUTHENTIC_BASE` | `https://api.authic.org` |
 | `AUTHENTIC_CLIENT_ID` | `diraco-pay` |
 | `AUTHENTIC_CLIENT_SECRET` | the Diraco Pay secret; its SHA-256 is registered on the AUTHENTIC API |
-| `AUTHENTIC_PAYMENT_THRESHOLD` | optional, default 1000 |
 
 On the AUTHENTIC API, client `diraco-pay` needs the return URLs `https://pay.diraco.com/authentic/return` and
 `diro://authentic/return` (see `docs/LOGIN_WITH_AUTHENTIC.md` in ArabicDiraco/authenticatie). Without the three

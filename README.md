@@ -16,17 +16,17 @@ Platform documents: [ARCHITECTURE.md](ARCHITECTURE.md) · [API_DOCUMENTATION.md]
 | `/payments/{id}` | Step 3: receipt (printable) | `src/routes/payments/[id]/` |
 | `/payments` | How My payments works, with a screenshot of the app | `src/routes/payments/` |
 | `/blog`, `/blog/{slug}` | Blog: posts written in the admin panel (see below) | `src/routes/blog/`, `src/lib/server/blog.ts` |
-| `/dashboard` | After sign-in. **Personal**: an account summary of the chosen account (this month's statement: balance on the 1st, money in and out, reserved, available; the card and what it can spend), Recent activity (pending and posted) and Statements (monthly CSV downloads) as tabs, Common actions and the list of accounts and wallets. Phones: one column, card first, with a Send money button. **Business**: sales today, 7 days and month, sales per day, Get paid, latest sales, payments waiting for approval, balances. Before there is a banking customer: the form to open a Diraco account; while it's checked: a waiting message | `src/routes/dashboard/`, `src/lib/components/bank/PersonalOverview.svelte`, `src/routes/dashboard/statement/`, `BusinessHome.svelte` |
+| `/dashboard` | After sign-in. **Personal**: in the Diro app's style, a blue header with the available balance of the chosen account, Quick actions, this month's statement and the card, Recent activity and Statements (monthly CSV downloads) as tabs, and the list of accounts and wallets. **Business**: sales today, 7 days and month, sales per day, Get paid, latest sales, payments waiting for approval (decided in the Diro app), balances. Before there is a banking customer: a note that accounts are opened in the Diro app; while it's checked: a waiting message | `src/routes/dashboard/`, `src/lib/components/bank/PersonalOverview.svelte`, `src/routes/dashboard/statement/`, `BusinessHome.svelte` |
 | `/dashboard/switch` | Personal / Business switch (POST); the choice is kept in a cookie and checked against the payer's memberships | `src/routes/dashboard/switch/` |
-| `/dashboard/business` | Open a business account (checked by the team first: KYB) | `src/routes/dashboard/business/` |
-| `/dashboard/get-paid` | Business: payment links (one payment) and QR codes (any number of payments); copy, share, print the QR, switch off | `src/routes/dashboard/get-paid/` |
-| `/dashboard/sales` | Business: totals, sales per day, every payment, filter per link; owners, admins and approvers refund card sales in full (refunded sales leave the totals) | `src/routes/dashboard/sales/` |
-| `/dashboard/team` | Business: people and roles (owner, admin, approver, initiator, viewer), second approval from an amount | `src/routes/dashboard/team/` |
+| `/dashboard/business` | Says that business accounts are opened in the Diro app (checked by the team first: KYB) | `src/routes/dashboard/business/` |
+| `/dashboard/get-paid` | Business: the payment links and QR codes made in the Diro app; copy, share, print the QR | `src/routes/dashboard/get-paid/` |
+| `/dashboard/sales` | Business: totals, sales per day, every payment, filter per link; refunds are made in the Diro app (refunded sales leave the totals) | `src/routes/dashboard/sales/` |
+| `/dashboard/team` | Business: people and roles (owner, admin, approver, initiator, viewer) and the second-approval amount, to look at; changed in the Diro app | `src/routes/dashboard/team/` |
 | `/l/{code}` | Redirects to the checkout on Diraco Diro (`DIRO_URL`, repository ArabicDiraco/DiracoDiro), so links printed earlier keep working | `src/routes/l/[code]/` |
-| `/dashboard/accounts` | Accounts and wallets; open a money account (AED, EUR, USD, GBP) or a crypto wallet (USDC, BTC, ETH) | `src/routes/dashboard/accounts/` |
-| `/dashboard/send` | Send: to a Diraco account, to a bank (IBAN beneficiary), crypto to a wallet address (with network), Exchange (price first, then confirm) | `src/routes/dashboard/send/` |
-| `/dashboard/receive` | Account number, or the wallet's address per network with Copy; sandbox test deposit for crypto | `src/routes/dashboard/receive/` |
-| `/dashboard/card` | Order a virtual or physical card, freeze/unfreeze, activate, cancel; sandbox test card payment | `src/routes/dashboard/card/` |
+| `/dashboard/accounts` | Accounts and wallets with their balances; new ones are opened in the Diro app | `src/routes/dashboard/accounts/` |
+| `/dashboard/send` | Payments: what was sent, exchanged or withdrawn, and the saved recipients; sending is done in the Diro app | `src/routes/dashboard/send/` |
+| `/dashboard/receive` | Account details: account number, or the wallet's address per network with Copy | `src/routes/dashboard/receive/` |
+| `/dashboard/card` | The card and its settings, to look at; ordering, locking and limits are done in the Diro app | `src/routes/dashboard/card/` |
 | `/dashboard/activity` | Banking activity: a table on desktop, by day on phones; filter per account, page by page | `src/routes/dashboard/activity/` |
 | `/dashboard/receipts` | Invoices: every DIRACO invoice receipt as a slip | `src/routes/dashboard/receipts/` |
 | `/dashboard/profile` | Account details, account settings, sign out | `src/routes/dashboard/profile/` |
@@ -70,9 +70,13 @@ The banking pages call the backend's banking API (`/api/v1/banking/...`) from th
 - **Business:** a payer can open a business account next to their personal one and switch between them. Business customers get paid with payment links and QR codes: the backend posts each payment (minus 1.5% for card, 1% for crypto) to the business account; customers pay on Diraco Diro, the separate checkout site (`{DIRO_URL}/l/{code}`), which reads and pays the link through the service key (`/api/v1/diraco-pay/links/...`). Diro uses the same `DIRACO_PAY_API_KEY`. Sandbox only: no card details are asked for and no crypto moves.
 - Without `DIRACO_PAY_API_KEY` the banking pages say banking isn't connected; invoices still work.
 
-## Crypto wallet (self-custodial)
+## The website only shows; changes are made in the Diro app
 
-**Dashboard → Wallet** is a real multi-chain wallet: Bitcoin, Ethereum, Polygon, Arbitrum, Solana and TRON with USDT, USDC, the native coins and any token you add. The keys are made and kept encrypted in the payer's browser (Tether's WDK in a Web Worker); nothing about them reaches DIRACO's servers. For now it runs only on test networks and on local test chains; mainnet is locked. Details, what was tested, dependencies and what's still missing: [WALLET.md](WALLET.md).
+The Diro iOS app is the bank. The website reads the same banking backend, but only to look: balances, accounts, activity, statements, the card, payments, and for business accounts sales, links, team and online payments. Sending money, exchanging, crypto withdrawals, card settings, opening accounts, payment links, refunds, team changes, API keys and webhooks are done in the Diro app, so a stolen browser session can't move money.
+
+This is enforced twice: `src/lib/server/bank.ts` only makes GET calls, and the backend issues the website a token with `dp_access=read` (`POST /api/v1/diraco-pay/session` without `access`, or with `access: "read"`), for which every other method answers `403 read_only`. Only the Diro app's broker asks for `access: "full"`.
+
+**Dashboard → Wallet** shows the crypto wallets of the Diraco account. The earlier self-custodial browser wallet (`src/lib/wallet/`, [WALLET.md](WALLET.md)) is no longer on that page.
 
 ## Integrations (self-hosted, optional)
 

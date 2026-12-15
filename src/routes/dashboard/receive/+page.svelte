@@ -1,14 +1,12 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
-  import type { ActionData, PageData } from './$types';
-  import { amountText, ASSET_NAMES, isCrypto, NETWORK_NAMES } from '$lib/bank';
+  import type { PageData } from './$types';
+  import { amountText, ASSET_NAMES, NETWORK_NAMES } from '$lib/bank';
   import Coin from '$lib/components/bank/Coin.svelte';
-  import SandboxNote from '$lib/components/bank/SandboxNote.svelte';
+  import InApp from '$lib/components/bank/InApp.svelte';
   import BankGate from '$lib/components/bank/BankGate.svelte';
 
-  /** Receive money or crypto: pick an account or wallet, share its number or address. */
+  /** Account details: pick an account or wallet and share its number or address. Nothing here changes the account. */
   export let data: PageData;
-  export let form: ActionData;
 
   $: overview = data.overview;
   $: active = overview?.customer.status === 'active';
@@ -29,7 +27,6 @@
       copied = '';
     }
   }
-  let busy = false;
 </script>
 
 <svelte:head>
@@ -82,28 +79,8 @@
           {/if}
         </div>
 
-        <div class="bk-panel bk-panel--band side">
-          {#if receive.isCrypto}
-            <h2>Test deposit</h2>
-            <p>In the sandbox nothing arrives from a real network. Make a test deposit to see how receiving works.</p>
-            {#if form && 'deposited' in form && form.deposited}<p class="alert alert--success">{form.deposited} arrived on your wallet.</p>{/if}
-            {#if form && 'message' in form && form.message}<p class="alert alert--error">{form.message}</p>{/if}
-            <form method="POST" action="?/deposit" use:enhance={() => { busy = true; return async ({ update }) => { busy = false; await update({ reset: false }); }; }}>
-              <input type="hidden" name="accountId" value={account.id} />
-              <input type="hidden" name="network" value={network} />
-              <div class="field">
-                <label for="amount">Amount in {receive.currency}</label>
-                <input id="amount" name="amount" class="input" inputmode="decimal" required placeholder={receive.currency === 'BTC' ? '0.01' : receive.currency === 'ETH' ? '0.5' : '100'} />
-              </div>
-              <button class="btn btn--block" disabled={busy}>{busy ? 'Receiving…' : `Receive test ${receive.currency}`}</button>
-            </form>
-          {:else}
-            <h2>Other ways to add money</h2>
-            <p>Exchange from another currency or from crypto, or ask a Diraco customer to send to your account number.</p>
-            <a href="/dashboard/send?tab=exchange&to={account.id}" class="btn btn--secondary">Exchange into {receive.currency}</a>
-          {/if}
-          <SandboxNote />
-        </div>
+        <InApp compact title="Add money in the Diro app"
+          text="Exchanging into this account and every other way to add money are done in the Diro app. Sharing the details on this page is all you need to receive." />
       </section>
     {:else}
       <p class="bk-empty">This account can’t be shown right now.</p>
@@ -120,8 +97,4 @@
   .warn { margin: 0.875rem 0 0; font-size: 0.8125rem; color: #5b4a2c; }
   .note { margin: 1rem 0 0; font-size: 0.875rem; color: var(--ad-muted); }
   .bk-kv .bk-copy { margin-left: 0.5rem; }
-  .side { display: grid; gap: 0.875rem; align-content: start; }
-  .side h2, .side p { margin: 0; }
-  .side > p { color: var(--ad-muted); font-size: 0.9375rem; }
-  .side form { display: grid; }
 </style>

@@ -1,20 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import type { PayUser } from '$lib/server/authFlow';
 import { diroCall, diroText } from '$lib/server/bank';
 import { staffCall } from '$lib/server/staff';
-import type { DiroApiKey, DiroDelivery, DiroEndpoint, DiroMode, DiroOverview, DiroPage, DiroPayment, DiroRefund, DiroRequest, DiroSettlement } from '$lib/diro';
+import type { DiroApiKey, DiroDelivery, DiroEndpoint, DiroMode, DiroOverview, DiroPage, DiroPayment, DiroRequest, DiroSettlement } from '$lib/diro';
 
 /**
  * A signed-in member's DIRO side of a banking customer (/api/v1/diro/accounts/{reference}): payments, refunds, links,
- * requests, API keys and webhooks. The backend checks the member's role for every call.
+ * requests, API keys and webhooks, to look at: the website session can only read (changes are made in the Diro app).
  */
 const enc = encodeURIComponent;
 const acct = (r: string) => `/accounts/${enc(r)}`;
-const json = (body: unknown, idem?: string): RequestInit => ({
-  method: 'POST',
-  body: JSON.stringify(body),
-  headers: idem ? { 'Idempotency-Key': idem } : {}
-});
 
 export const diroAccount = {
   overview: (u: PayUser, r: string, mode: DiroMode) => diroCall<DiroOverview>(u, `${acct(r)}/overview?mode=${mode}`),
@@ -25,36 +19,15 @@ export const diroAccount = {
     return diroCall<DiroPage<DiroPayment>>(u, `${acct(r)}/payments?${p}`);
   },
   payment: (u: PayUser, r: string, mode: DiroMode, id: string) => diroCall<DiroPayment>(u, `${acct(r)}/payments/${enc(id)}?mode=${mode}`),
-  refund: (u: PayUser, r: string, mode: DiroMode, id: string, amount: number | undefined, reason: string | undefined, idem: string) =>
-    diroCall<DiroRefund>(u, `${acct(r)}/payments/${enc(id)}/refund?mode=${mode}`, json({ amount, reason }, idem)),
-  cancel: (u: PayUser, r: string, mode: DiroMode, id: string) => diroCall<DiroPayment>(u, `${acct(r)}/payments/${enc(id)}/cancel?mode=${mode}`, json({})),
   csv: (u: PayUser, r: string, mode: DiroMode) => diroText(u, `${acct(r)}/payments.csv?mode=${mode}`),
   settlements: (u: PayUser, r: string) => diroCall<DiroSettlement[]>(u, `${acct(r)}/settlements`),
   requests: (u: PayUser, r: string) => diroCall<DiroRequest[]>(u, `${acct(r)}/requests`),
-  createLink: (u: PayUser, r: string, mode: DiroMode, input: { amount?: number; currency: string; title: string; description?: string; reusable: boolean; expiresInDays?: number }) =>
-    diroCall<DiroRequest>(u, `${acct(r)}/links?mode=${mode}`, json(input, randomUUID())),
-  createRequest: (u: PayUser, r: string, mode: DiroMode, input: { amount: number; currency: string; description: string; payer: string; expiresInDays?: number }) =>
-    diroCall<DiroRequest>(u, `${acct(r)}/requests?mode=${mode}`, json(input, randomUUID())),
   /** The account's personal pay link (a reusable open-amount link at diro.../t/{secret token}), or null when it has none. */
   payLink: (u: PayUser, r: string, mode: DiroMode) => diroCall<{ payLink: DiroRequest | null }>(u, `${acct(r)}/pay-link?mode=${mode}`),
-  /** Makes the pay link, or gives it a new token: the old address stops working. */
-  newPayLink: (u: PayUser, r: string, mode: DiroMode) => diroCall<DiroRequest>(u, `${acct(r)}/pay-link?mode=${mode}`, json({})),
-  cancelRequest: (u: PayUser, r: string, id: string) => diroCall<DiroRequest>(u, `${acct(r)}/requests/${enc(id)}/cancel`, json({})),
   keys: (u: PayUser, r: string) => diroCall<DiroApiKey[]>(u, `${acct(r)}/api-keys`),
-  createKey: (u: PayUser, r: string, input: { name: string; mode: DiroMode; kind: 'secret' | 'publishable' }) =>
-    diroCall<{ key: DiroApiKey; secret: string }>(u, `${acct(r)}/api-keys`, json(input)),
-  rotateKey: (u: PayUser, r: string, id: string, graceHours: number) =>
-    diroCall<{ key: DiroApiKey; secret: string }>(u, `${acct(r)}/api-keys/${enc(id)}/rotate?graceHours=${graceHours}`, json({})),
-  revokeKey: (u: PayUser, r: string, id: string) => diroCall<null>(u, `${acct(r)}/api-keys/${enc(id)}`, { method: 'DELETE' }),
   webhooks: (u: PayUser, r: string) => diroCall<DiroEndpoint[]>(u, `${acct(r)}/webhooks`),
-  createWebhook: (u: PayUser, r: string, mode: DiroMode, input: { url: string; events: string[]; description?: string }) =>
-    diroCall<{ endpoint: DiroEndpoint; secret: string }>(u, `${acct(r)}/webhooks?mode=${mode}`, json(input)),
-  deleteWebhook: (u: PayUser, r: string, id: string) => diroCall<null>(u, `${acct(r)}/webhooks/${enc(id)}`, { method: 'DELETE' }),
-  rotateWebhook: (u: PayUser, r: string, id: string) => diroCall<{ endpoint: DiroEndpoint; secret: string }>(u, `${acct(r)}/webhooks/${enc(id)}/rotate-secret`, json({})),
-  testWebhook: (u: PayUser, r: string, id: string) => diroCall<null>(u, `${acct(r)}/webhooks/${enc(id)}/test`, json({})),
   deliveries: (u: PayUser, r: string, status?: string) =>
-    diroCall<DiroPage<DiroDelivery>>(u, `${acct(r)}/webhook-deliveries?page=1&pageSize=25${status ? `&status=${enc(status)}` : ''}`),
-  retryDelivery: (u: PayUser, r: string, id: string) => diroCall<null>(u, `${acct(r)}/webhook-deliveries/${enc(id)}/retry`, json({}))
+    diroCall<DiroPage<DiroDelivery>>(u, `${acct(r)}/webhook-deliveries?page=1&pageSize=25${status ? `&status=${enc(status)}` : ''}`)
 };
 
 /** DIRO's operator side (/api/v1/diro/admin), with a staff member's own token (see staff.ts). The backend checks the staff permission; changes need a fresh authenticator code. */

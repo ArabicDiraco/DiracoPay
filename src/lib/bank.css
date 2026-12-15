@@ -10,7 +10,8 @@
 .bk-head p { margin: 0.375rem 0 0; color: var(--ad-muted); font-size: 0.9375rem; }
 .bk-head .bk-actions { display: flex; gap: 0.75rem; }
 
-.bk-panel { padding: 1.5rem; border-radius: var(--radius-xl); background: #ffffff; border: 1px solid var(--ad-border); }
+/* Diro app style: grey panels without a line around them */
+.bk-panel { padding: 1.5rem; border-radius: 20px; background: #f4f5f7; border: 0; }
 .bk-panel h2 { margin: 0 0 1rem; font-size: 1.125rem; letter-spacing: -0.01em; }
 
 .bk-sandbox { display: flex; gap: 0.625rem; align-items: start; padding: 0.75rem 1rem; border-radius: 12px; background: var(--ad-notice-bg); font-size: 0.8125rem; color: #5b4a2c; }
@@ -26,7 +27,7 @@
 
 /* account and wallet tiles: a grid on desktop, one sideways-scrolling row on phones */
 .bk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; }
-.bk-tile { display: grid; gap: 0.25rem; padding: 1.125rem 1.25rem; border-radius: var(--radius-lg); background: #ffffff; border: 1px solid var(--ad-border); color: var(--ad-ink); text-decoration: none; min-width: 0; }
+.bk-tile { display: grid; gap: 0.25rem; padding: 1.125rem 1.25rem; border-radius: var(--radius-lg); background: #f4f5f7; border: 0; color: var(--ad-ink); text-decoration: none; min-width: 0; }
 a.bk-tile:hover { border-color: var(--ad-border-strong); }
 .bk-tile .bk-asset { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--ad-muted); }
 .bk-tile b { font-family: var(--ad-heading-font); font-size: 1.375rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -35,6 +36,8 @@ a.bk-tile:hover { border-color: var(--ad-border-strong); }
 .bk-coin { display: inline-grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--ad-fill); color: var(--ad-ink); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.02em; }
 .bk-coin--crypto { background: var(--ad-ink); color: #ffffff; }
 .bk-coin--long { font-size: 0.5rem; letter-spacing: 0; }
+/* on the grey panels and tiles the light circles are white, so they still show */
+.bk-panel .bk-coin:not(.bk-coin--crypto), .bk-tile .bk-coin:not(.bk-coin--crypto), .bk-panel .bk-icon { background: #ffffff; }
 
 /* lists (activity, transfers, beneficiaries) */
 .bk-list { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -77,3 +80,7 @@ a.bk-tile:hover { border-color: var(--ad-border-strong); }
   .bk-panel { padding: 1.25rem; }
   .bk-row2 { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* secondary buttons on a grey panel: white, so they still read as buttons */
+.bk-panel .btn--secondary { background: #ffffff; }
+.bk-panel .btn--secondary:hover:not(:disabled) { background: #eaf0f9; }

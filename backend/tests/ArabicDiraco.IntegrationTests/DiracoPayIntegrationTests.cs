@@ -120,9 +120,9 @@ public class DiracoPayIntegrationTests : IClassFixture<DiracoPayWebApplicationFa
 
     // ------------------------------------------------------------------ Sign-in link for banking
 
-    private async Task<JsonNode> Session(string central, string email, string name = "Pay Person")
+    private async Task<JsonNode> Session(string central, string email, string name = "Pay Person", string access = "full")
     {
-        var r = await Client().PostAsJsonAsync("/api/v1/diraco-pay/session", new { centralUserId = central, email, name });
+        var r = await Client().PostAsJsonAsync("/api/v1/diraco-pay/session", new { centralUserId = central, email, name, access });
         r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
         return JsonNode.Parse(await r.Content.ReadAsStringAsync())!;
     }
@@ -160,6 +160,29 @@ public class DiracoPayIntegrationTests : IClassFixture<DiracoPayWebApplicationFa
         (await bank.GetAsync("/api/v1/banking/ops/summary")).StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
         var me = JsonNode.Parse(await (await bank.GetAsync("/api/v1/auth/me")).Content.ReadAsStringAsync());
         me?.ToJsonString().Should().NotContain("superadmin@diraco.com");
+    }
+
+    [Fact]
+    public async Task A_website_session_is_read_only_by_default()
+    {
+        var central = "auth0|" + Guid.NewGuid().ToString("N");
+        var email = $"viewer-{Guid.NewGuid():N}@example.com";
+        var r = await Client().PostAsJsonAsync("/api/v1/diraco-pay/session", new { centralUserId = central, email, name = "Viewer" });
+        r.StatusCode.Should().Be(HttpStatusCode.OK);
+        var session = JsonNode.Parse(await r.Content.ReadAsStringAsync())!;
+        session["access"]!.GetValue<string>().Should().Be("read");
+
+        var bank = Bearer(session);
+        (await bank.GetAsync("/api/v1/banking/customers")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var register = await bank.PostAsJsonAsync("/api/v1/banking/customers", new { type = "personal", legalName = "Viewer", dateOfBirth = "1990-01-01", currency = "AED" });
+        register.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await register.Content.ReadAsStringAsync()).Should().Contain("read_only");
+        (await bank.DeleteAsync("/api/v1/banking/customers")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // The Diro app's broker asks for full access for the same person.
+        var full = Bearer(await Session(central, email, "Viewer", "full"));
+        (await full.PostAsJsonAsync("/api/v1/banking/customers", new { type = "personal", legalName = "Viewer", dateOfBirth = "1990-01-01", currency = "AED" }))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]

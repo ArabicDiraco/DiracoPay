@@ -1,22 +1,18 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { enhance } from '$app/forms';
-  import type { ActionData, PageData } from './$types';
+  import type { PageData } from './$types';
   import { dateTime } from '$lib/bank';
-  import { diroMoney, diroIsPaid, refundable, statusLabel } from '$lib/diro';
+  import { diroMoney, diroIsPaid, statusLabel } from '$lib/diro';
   import BankGate from '$lib/components/bank/BankGate.svelte';
+  import InApp from '$lib/components/bank/InApp.svelte';
 
   /**
    * Online payments (DIRO). Pending is shown as waiting, never as paid; totals are a record of what the providers
    * collected for this account, not a balance DIRO holds.
    */
   export let data: PageData;
-  export let form: ActionData;
 
   $: active = $page.data.membership?.status === 'active';
-  $: role = $page.data.membership?.role ?? '';
-  $: canRefund = ['owner', 'admin', 'approver'].includes(role);
-  $: canCreate = ['owner', 'admin', 'approver', 'initiator'].includes(role);
   $: m = data.mode;
   const href = (q: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
@@ -39,12 +35,9 @@
     copied = text;
     setTimeout(() => (copied = ''), 1500);
   }
-  const confirmed = (text: string) => (e: SubmitEvent) => { if (!confirm(text)) e.preventDefault(); };
   $: p = data.payments;
   $: pages = p ? Math.max(1, Math.ceil(p.total / p.pageSize)) : 1;
-  $: shownId = form && 'show' in form ? form.show : null;
-  const idem = () => (globalThis.crypto?.randomUUID?.() ?? String(Date.now()));
-  let refundKey = idem();
+  $: shownId = $page.url.searchParams.get('show');
 </script>
 
 <svelte:head>
@@ -72,11 +65,6 @@
     </nav>
 
     {#if m === 'test'}<p class="bk-sandbox">Test mode: the providers' test pages, no real money moves.</p>{/if}
-    {#if form && 'done' in form && form.done}<p class="alert alert--success" role="status">{form.done}</p>{/if}
-    {#if form && 'message' in form && form.message}<p class="alert alert--error" role="alert">{form.message}</p>{/if}
-    {#if form && 'secret' in form && form.secret}
-      <div class="bk-address secret"><code>{form.secret}</code><button type="button" class="btn btn--secondary btn--sm" on:click={() => copy(String(form?.secret))}>{copied === form.secret ? 'Copied' : 'Copy'}</button></div>
-    {/if}
 
     {#if data.liveRefused}
       <section class="bk-panel"><h2>Live payments aren't on yet</h2>
@@ -120,7 +108,6 @@
     {:else if data.tab === 'payments'}
       {#if data.payment}
         {@const x = data.payment}
-        {@const left = refundable(x)}
         <section class="bk-panel">
           <div class="top"><h2>{x.description}</h2><a class="btn btn--secondary btn--sm" href={href({ payment: undefined })}>Back to payments</a></div>
           <dl class="bk-kv">
@@ -136,24 +123,7 @@
             {#if x.paidAt}<dt>Paid</dt><dd>{short(x.paidAt)}</dd>{/if}
             {#if x.failureMessage}<dt>Why</dt><dd>{x.failureMessage}</dd>{/if}
           </dl>
-          <div class="acts">
-            {#if canRefund && left > 0}
-              <form method="POST" action="?/refund" class="inline" use:enhance={() => async ({ update }) => { refundKey = idem(); await update(); }}
-                on:submit={confirmed('Refund this payment? The money goes back to the payer through ' + x.provider + '.')}>
-                <input type="hidden" name="id" value={x.id} /><input type="hidden" name="mode" value={m} /><input type="hidden" name="idem" value={refundKey} />
-                <label class="sr-only" for="ramt">Amount</label>
-                <input id="ramt" class="input sm" name="amount" inputmode="decimal" placeholder="All ({diroMoney(left, x.currency)})" />
-                <input class="input sm" name="reason" placeholder="Reason (optional)" maxlength="200" aria-label="Reason" />
-                <button class="btn btn--sm">Refund</button>
-              </form>
-            {/if}
-            {#if canCreate && ['created', 'pending', 'authorized'].includes(x.status)}
-              <form method="POST" action="?/cancel" use:enhance on:submit={confirmed('Cancel this payment? The payer can no longer pay it.')}>
-                <input type="hidden" name="id" value={x.id} /><input type="hidden" name="mode" value={m} />
-                <button class="btn btn--secondary btn--sm">Cancel payment</button>
-              </form>
-            {/if}
-          </div>
+          <p class="muted pay-note">Refunding or cancelling this payment is done in the Diro app.</p>
           {#if x.refunds?.length}
             <h3>Refunds</h3>
             <ul class="bk-list">{#each x.refunds as rf}<li class="bk-row"><span class="bk-what"><b>{diroMoney(rf.amount, rf.currency)}</b><em>{rf.reason ?? ''} · {short(rf.createdAt)}</em></span><span class="bk-status {rf.status}">{rf.status}</span></li>{/each}</ul>
@@ -211,45 +181,12 @@
           <p class="muted">Anyone with this link or its QR code can pay you; they choose the amount. The address has a secret code, so nobody can guess it.</p>
           <div class="bk-address"><code>{pl.payUrl}</code><button type="button" class="btn btn--secondary btn--sm" on:click={() => copy(pl.payUrl)}>{copied === pl.payUrl ? 'Copied' : 'Copy'}</button></div>
           <p class="links"><a class="link" href="{data.diroUrl}/receive?t={encodeURIComponent(pl.payToken ?? '')}" target="_blank" rel="noreferrer">Open in DIRO</a> · <a class="link" href={href({ show: pl.id })}>Show QR code</a></p>
-          {#if data.isAdmin}
-            <form method="POST" action="?/payLink" use:enhance class="inline-f" on:submit={confirmed('Make a new address? The current link and QR code stop working at once.')}>
-              <input type="hidden" name="mode" value={m} /><input type="hidden" name="renew" value="1" />
-              <button class="link">Make a new address</button>
-            </form>
-          {/if}
         {:else}
           <p class="muted">One link and QR code to get paid by anyone, any amount. The address has a secret code, so only people you give it to can find it.</p>
-          {#if data.isAdmin}
-            <form method="POST" action="?/payLink" use:enhance>
-              <input type="hidden" name="mode" value={m} />
-              <button class="btn">Make my pay link</button>
-            </form>
-          {:else}<p class="muted">An owner or admin of this account can make it.</p>{/if}
+          <p class="muted">An owner or admin makes it in the Diro app.</p>
         {/if}
       </section>
-      {#if canCreate}
-        <div class="bk-grid2">
-          <section class="bk-panel"><h2>Payment link or QR</h2>
-            <form method="POST" action="?/link" use:enhance class="stack">
-              <input type="hidden" name="mode" value={m} />
-              <input class="input" name="title" required maxlength="120" placeholder="What it's for" aria-label="Title" />
-              <div class="bk-row2"><input class="input" name="amount" inputmode="decimal" placeholder="Amount (empty: payer chooses)" aria-label="Amount" />
-                <select class="input" name="currency" aria-label="Currency"><option>EUR</option><option>USD</option><option>GBP</option></select></div>
-              <input class="input" name="description" maxlength="300" placeholder="Note for the payer (optional)" aria-label="Description" />
-              <label class="check"><input type="checkbox" name="reusable" /> Can be paid more than once (a QR code for the counter)</label>
-              <button class="btn">Make link</button>
-            </form></section>
-          <section class="bk-panel"><h2>Ask someone to pay</h2>
-            <form method="POST" action="?/request" use:enhance class="stack">
-              <input type="hidden" name="mode" value={m} />
-              <input class="input" name="payer" required placeholder="Email or Diraco account number (C-…)" aria-label="Payer" />
-              <div class="bk-row2"><input class="input" name="amount" required inputmode="decimal" placeholder="Amount" aria-label="Amount" />
-                <select class="input" name="currency" aria-label="Currency"><option>EUR</option><option>USD</option><option>GBP</option></select></div>
-              <input class="input" name="description" required maxlength="300" placeholder="What it's for" aria-label="Description" />
-              <button class="btn">Send request</button>
-            </form></section>
-        </div>
-      {/if}
+      <InApp compact title="Make links and payment requests in the Diro app" text="New payment links, QR codes and requests, and cancelling one, are done in the Diro app. Here you can copy and share the ones you have." />
       <section class="bk-panel"><h2>Your links and requests</h2>
         {#if data.requests.length}
           <ul class="bk-list">
@@ -258,10 +195,7 @@
                 <span class="bk-what"><b>{x.title ?? x.description}</b><em>{x.kind === 'link' ? (x.reusable ? 'QR / reusable link' : 'Link') : `Request to ${x.payerEmail ?? 'account'}`} · {x.openAmount ? 'open amount' : x.amountDisplay}{x.paymentCount ? ` · paid ${x.paymentCount}×` : ''}</em></span>
                 <span class="bk-amt"><span class="bk-status {x.status}">{statusLabel(x.status)}</span>
                   <a class="link" href={href({ show: x.id })}>Share</a>
-                  {#if canCreate && x.status === 'open'}
-                    <form method="POST" action="?/cancelRequest" use:enhance class="inline-f" on:submit={confirmed('Cancel this? It can no longer be paid.')}>
-                      <input type="hidden" name="id" value={x.id} /><button class="link">Cancel</button></form>
-                  {/if}</span>
+</span>
               </li>
             {/each}
           </ul>
@@ -279,36 +213,18 @@
               {#each data.keys as k}
                 <tr class:revoked={k.revokedAt}><td>{k.name}<span class="sub">{k.mode} · {k.kind}</span></td><td><code>{k.prefix.replace(/[.…]+$/, "")}…</code>{#if k.expiresAt}<span class="sub">ends {short(k.expiresAt)}</span>{/if}</td>
                   <td class="muted">{k.lastUsedAt ? short(k.lastUsedAt) : 'Never'}</td>
-                  <td class="num">{#if k.revokedAt}<span class="bk-status cancelled">Revoked</span>{:else}
-                    <form method="POST" action="?/rotateKey" use:enhance class="inline-f" on:submit={confirmed('Make a new key? The old one keeps working for 24 hours.')}><input type="hidden" name="id" value={k.id} /><button class="link">Roll</button></form>
-                    <form method="POST" action="?/revokeKey" use:enhance class="inline-f" on:submit={confirmed('Revoke this key now? Anything using it stops working.')}><input type="hidden" name="id" value={k.id} /><button class="link danger">Revoke</button></form>{/if}</td></tr>
+                  <td class="num">{#if k.revokedAt}<span class="bk-status cancelled">Revoked</span>{/if}</td></tr>
               {/each}</tbody></table></div>
           {/if}
-          <form method="POST" action="?/createKey" use:enhance class="row-form">
-            <input type="hidden" name="mode" value={m} />
-            <input class="input" name="name" placeholder="Key name, e.g. Web shop" maxlength="80" aria-label="Key name" />
-            <select class="input" name="kind" aria-label="Kind"><option value="secret">Secret key</option><option value="publishable">Publishable key</option></select>
-            <button class="btn">New {m} key</button>
-          </form>
         </section>
+
+        <InApp compact title="Manage keys and webhooks in the Diro app" text="New API keys, rolling or revoking a key, and adding, testing or removing a webhook endpoint are done in the Diro app by an owner or admin." />
 
         <section class="bk-panel"><h2>Webhooks</h2>
           {#if data.endpoints.length}
             <ul class="bk-list">{#each data.endpoints as w}
-              <li class="bk-row"><span class="bk-what"><b>{w.url}</b><em>{w.mode} · {w.events.length && !w.events.includes("*") ? w.events.join(", ") : "all events"} · secret {w.secretPrefix}</em></span>
-                <span class="bk-amt">
-                  <form method="POST" action="?/testWebhook" use:enhance class="inline-f"><input type="hidden" name="id" value={w.id} /><button class="link">Send test</button></form>
-                  <form method="POST" action="?/rotateWebhook" use:enhance class="inline-f" on:submit={confirmed('Make a new signing secret? The old one stops working now.')}><input type="hidden" name="id" value={w.id} /><button class="link">New secret</button></form>
-                  <form method="POST" action="?/deleteWebhook" use:enhance class="inline-f" on:submit={confirmed('Remove this endpoint?')}><input type="hidden" name="id" value={w.id} /><button class="link danger">Remove</button></form>
-                </span></li>{/each}</ul>
+              <li class="bk-row"><span class="bk-what"><b>{w.url}</b><em>{w.mode} · {w.events.length && !w.events.includes("*") ? w.events.join(", ") : "all events"} · secret {w.secretPrefix}</em></span></li>{/each}</ul>
           {/if}
-          <form method="POST" action="?/createWebhook" use:enhance class="stack">
-            <input type="hidden" name="mode" value={m} />
-            <input class="input" name="url" type="url" required placeholder="https://your-server.example/diro/webhook" aria-label="Endpoint URL" />
-            <fieldset class="events"><legend>Events (none ticked: all)</legend>
-              {#each data.events as e}<label class="check"><input type="checkbox" name="events" value={e} /> <code>{e}</code></label>{/each}</fieldset>
-            <button class="btn">Add {m} endpoint</button>
-          </form>
         </section>
 
         <section class="bk-panel"><h2>Recent deliveries</h2>
@@ -319,7 +235,7 @@
                   <td><span class="bk-status {d.status === 'delivered' ? 'completed' : d.status === 'dead' ? 'failed' : 'pending'}">{statusLabel(d.status)}</span>
                     {#if d.responseStatus}<span class="sub">HTTP {d.responseStatus}</span>{/if}{#if d.lastError}<span class="sub">{d.lastError}</span>{/if}</td>
                   <td>{d.attempts}</td>
-                  <td class="num">{#if d.status !== 'delivered'}<form method="POST" action="?/retryDelivery" use:enhance class="inline-f"><input type="hidden" name="id" value={d.id} /><button class="link">Retry</button></form>{/if}</td></tr>
+                  <td></td></tr>
               {/each}</tbody></table></div>
           {:else}<p class="bk-empty">No deliveries yet.</p>{/if}
         </section>
@@ -338,27 +254,15 @@
   .rowlink { display: flex; justify-content: space-between; gap: 1rem; width: 100%; color: inherit; text-decoration: none; align-items: center; }
   .sub { display: block; font-size: 0.75rem; color: var(--ad-muted); }
   .muted { color: var(--ad-muted); }
-  .acts { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; align-items: center; }
-  .inline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-  .inline-f { display: inline; }
   .paylink .links { margin: 0.75rem 0 0.5rem; }
-  .input.sm { max-width: 13rem; }
-  .filters, .row-form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+  .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
   .filters .input:first-of-type { flex: 1 1 14rem; }
-  .row-form { margin: 1rem 0 0; }
-  .row-form .input { flex: 1 1 12rem; }
-  .stack { display: grid; gap: 0.75rem; }
-  .check { display: flex; gap: 0.5rem; align-items: center; font-size: 0.875rem; }
-  .events { border: 1px solid var(--ad-border); border-radius: var(--radius-md); padding: 0.75rem 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.25rem 1rem; }
-  .events legend { font-size: 0.8125rem; color: var(--ad-muted); padding: 0 0.25rem; }
   .hist { padding-left: 1.25rem; font-size: 0.875rem; display: grid; gap: 0.4rem; }
   .show { display: flex; gap: 1.5rem; justify-content: space-between; align-items: center; flex-wrap: wrap; }
   .show > div:first-child { flex: 1 1 18rem; min-width: 0; }
   .qr { width: 160px; flex: none; }
   .qr :global(svg) { width: 100%; height: auto; display: block; }
-  .secret { margin: 0; }
   .link { background: none; border: 0; padding: 0; font: inherit; font-size: 0.8125rem; font-weight: 600; color: var(--ad-ink); text-decoration: underline; cursor: pointer; margin-left: 0.75rem; }
-  .link.danger { color: var(--ad-error); }
   .url { max-width: 16rem; overflow-wrap: anywhere; font-size: 0.8125rem; }
   tr.revoked td { color: var(--ad-muted); }
   .bk-status.paid, .bk-status.partially_refunded, .bk-status.refunded { background: var(--ad-success-bg); color: #1d5737; }

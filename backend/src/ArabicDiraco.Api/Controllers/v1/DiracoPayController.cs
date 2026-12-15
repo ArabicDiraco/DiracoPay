@@ -40,9 +40,16 @@ public partial class DiracoPayController : ControllerBase
         _hasher = hasher;
     }
 
-    public record SessionRequest(string? CentralUserId, string? Email, string? Name);
+    /// <summary>
+    /// <c>Access</c>: <c>"read"</c> (the default) for the Diraco Pay website, which only shows the bank; <c>"full"</c> only for
+    /// the Diro iOS app's sign-in broker, because every change to money or settings is made in the app.
+    /// </summary>
+    public record SessionRequest(string? CentralUserId, string? Email, string? Name, string? Access = null);
 
-    public record SessionResponse(string AccessToken, DateTime ExpiresAtUtc, Guid UserId);
+    public record SessionResponse(string AccessToken, DateTime ExpiresAtUtc, Guid UserId, string Access);
+
+    /// <summary>The claim that marks a token as read-only; see <c>ReadOnlyAccessMiddleware</c>.</summary>
+    public const string AccessClaim = "dp_access";
 
     /// <summary>
     /// Signs a payer in to the platform for banking. The Pay site calls this after the payer signed in at auth.diraco.com,
@@ -110,8 +117,10 @@ public partial class DiracoPayController : ControllerBase
         if (user.Status != UserStatus.Active || user.Role != UserRole.User)
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "This account can't use Diraco Pay right now." });
 
+        var access = string.Equals(request.Access?.Trim(), "full", StringComparison.OrdinalIgnoreCase) ? "full" : "read";
         var minutes = int.TryParse(_configuration["Jwt:AccessTokenMinutes"], out var m) ? m : 15;
-        return Ok(new SessionResponse(_tokens.GenerateAccessToken(user), DateTime.UtcNow.AddMinutes(minutes), user.Id));
+        var token = _tokens.GenerateAccessToken(user, new Dictionary<string, string> { [AccessClaim] = access });
+        return Ok(new SessionResponse(token, DateTime.UtcNow.AddMinutes(minutes), user.Id, access));
     }
 
     public record CreateReceiptRequest(

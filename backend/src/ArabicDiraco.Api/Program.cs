@@ -481,6 +481,8 @@ try
     app.UseMiddleware<DeveloperRateLimitingMiddleware>();
 
     app.UseAuthentication();
+    // Diraco Pay website sessions (dp_access=read) can only read; changes go through the Diro app.
+    app.UseMiddleware<ReadOnlyAccessMiddleware>();
     // After authentication, so the "cms" policy can give each signed-in user their own budget.
     app.UseRateLimiter();
     app.UseAuthorization();

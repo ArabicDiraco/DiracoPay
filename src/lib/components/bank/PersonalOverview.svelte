@@ -2,7 +2,7 @@
   import { activityLabel, amountText, ASSET_NAMES, isCrypto, type BankActivity, type BankCard, type BankOverview, type BankStatement, type BankTransfer } from '$lib/bank';
   import CardFace from './CardFace.svelte';
   import Coin from './Coin.svelte';
-  import SandboxNote from './SandboxNote.svelte';
+  import InApp from './InApp.svelte';
 
   /**
    * The personal overview as an account summary: this month's statement of the chosen account (balance on the 1st,
@@ -16,6 +16,9 @@
   export let statement: BankStatement | null = null;
   export let pending: BankTransfer[] = [];
   export let card: BankCard | null | undefined = null;
+  /** For the Diro-style header: "Good evening" and the person's name. */
+  export let greeting = 'Hello';
+  export let name = '';
 
   $: accounts = overview.accounts;
   $: main = accounts.find((a) => a.id === accountId) ?? accounts.find((a) => !isCrypto(a.currency)) ?? accounts[0];
@@ -31,6 +34,18 @@
   const todayKey = new Date().toISOString().slice(0, 10);
   const yesterdayKey = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const dayName = (iso: string) => { const k = iso.slice(0, 10); return k === todayKey ? 'Today' : k === yesterdayKey ? 'Yesterday' : short(iso); };
+  /** The account holder, as the bank knows them (the Diro app greets the same name). */
+  $: who = overview.customer.displayName || name || overview.customer.legalName || '';
+  $: initials = (who || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
+  $: [whole, frac] = (main ? amountText(main.balance.available, cur) : '0').split('.');
+  /** Quick actions as in the Diro app, but only the ones that show something: changes are made in the app. */
+  $: quick = main ? [
+    { href: '/dashboard/activity', label: 'Activity', icon: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01' },
+    { href: '/dashboard/card', label: 'Card details', icon: 'M3 6.5h18v11H3zM3 10h18M7 14.5h3' },
+    { href: `/dashboard/receive?account=${main.id}`, label: 'Account details', icon: 'M4 21V10l8-6 8 6v11M9 21v-6h6v6' },
+    { href: '/dashboard/accounts', label: 'Accounts', icon: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5' },
+    { href: '/dashboard/receipts', label: 'Invoices', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' }
+  ] : [];
   $: openedOn = statement ? short(statement.from + 'T00:00:00Z') : '';
 
   /** Months since the account was opened, newest first (at most twelve), each a statement to download. */
@@ -57,53 +72,57 @@
 
 {#if main}
   <div class="sum">
-    <section class="bk-panel summary rise" style="--d: 40ms" aria-labelledby="sum-title">
-      <header class="sum-head">
-        <p class="eyebrow">Account summary</p>
-        <h2 id="sum-title">{main.name} <span>· {ASSET_NAMES[cur] ?? cur}</span></h2>
-        <p class="acc-no">{main.number}</p>
-      </header>
-
-      <div class="sum-body">
-        <div class="stmt">
-          <p class="cap">Available balance</p>
-          <p class="big">{amountText(main.balance.available, cur)} <small>{cur}</small></p>
-
-          {#if statement}
-            <dl class="lines">
-              <div><dt>Balance on {openedOn}</dt><dd>{amountText(statement.openingBalance, cur)}</dd></div>
-              <div><dt>Money in</dt><dd class="in">+{amountText(statement.totalIn, cur)}</dd></div>
-              <div><dt>Money out</dt><dd>−{amountText(statement.totalOut.replace('-', ''), cur)}</dd></div>
-              {#if cardSpend > 0}<div class="sub"><dt>of which by card</dt><dd>{fmt(cardSpend)}</dd></div>{/if}
-              <div class="tot"><dt>Balance today</dt><dd>{amountText(statement.closingBalance, cur)}</dd></div>
-              <div><dt>Reserved for pending payments</dt><dd>{held ? '−' : ''}{amountText(main.balance.held, cur)}</dd></div>
-              <div class="tot end"><dt>Available balance</dt><dd>{amountText(main.balance.available, cur)} {cur}</dd></div>
-            </dl>
-          {/if}
-
-          <!-- phone: the main action as a pill, the others beside it -->
-          <div class="m-acts">
-            <a href="/dashboard/send" class="btn btn--block">Send money</a>
-            <div class="m-more">
-              <a href="/dashboard/receive?account={main.id}">Receive</a>
-              <a href="/dashboard/send?tab=exchange">Exchange</a>
-              <a href="/pay">Pay invoice</a>
-              <a href="/dashboard/card">Card</a>
-            </div>
-          </div>
+    <section class="summary rise" style="--d: 40ms" aria-labelledby="sum-title">
+      <div class="hero">
+        <div class="who">
+          <span class="av" aria-hidden="true">{initials}</span>
+          <span><em>{greeting}</em><b>{who}</b></span>
         </div>
+        <p class="cap" id="sum-title">Available balance · {main.name}</p>
+        <p class="big"><small>{cur}</small> {whole}{#if frac}<span class="frac">.{frac}</span>{/if}</p>
+        <p class="pill">Sandbox · sample balance, no money moves</p>
+        <div class="hero-acts">
+          <a href="/app" class="h-btn dark">Add money in the app</a>
+          <button type="button" class="h-btn light" on:click={() => (tab = 'statements')}>Statements</button>
+        </div>
+      </div>
 
-        <aside class="spend" aria-label="Card">
-          <CardFace {card} holder={overview.customer.legalName} href="/dashboard/card" />
-          <dl class="spend-figs">
-            {#if card && cardAccount}
-              <div><dt>Available to spend</dt><dd>{amountText(cardAccount.balance.available, cardAccount.currency)} <small>{cardAccount.currency}</small></dd></div>
-              <div><dt>Card</dt><dd class="st">{card.status === 'active' ? 'Active' : card.status === 'frozen' ? 'Frozen' : card.status === 'requested' ? 'Not active yet' : card.status}{card.dailyLimit ? ` · ${amountText(card.dailyLimit, card.currency)} a day` : ''}</dd></div>
-            {:else}
-              <div><dt>No card yet</dt><dd class="st">Order a virtual or physical card to pay online and in shops.</dd></div>
+      <div class="sheet">
+        <h2 class="sec">Quick actions</h2>
+        <ul class="quick">
+          {#each quick as q}
+            <li><a href={q.href}><span class="q-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={q.icon} /></svg></span>{q.label}</a></li>
+          {/each}
+        </ul>
+
+        <div class="sum-body">
+          <div class="stmt">
+            <h2 class="sec">This month on {main.name} <span class="acc-no">{main.number}</span></h2>
+            {#if statement}
+              <dl class="lines">
+                <div><dt>Balance on {openedOn}</dt><dd>{amountText(statement.openingBalance, cur)}</dd></div>
+                <div><dt>Money in</dt><dd class="in">+{amountText(statement.totalIn, cur)}</dd></div>
+                <div><dt>Money out</dt><dd>−{amountText(statement.totalOut.replace('-', ''), cur)}</dd></div>
+                {#if cardSpend > 0}<div class="sub"><dt>of which by card</dt><dd>{fmt(cardSpend)}</dd></div>{/if}
+                <div class="tot"><dt>Balance today</dt><dd>{amountText(statement.closingBalance, cur)}</dd></div>
+                <div><dt>Reserved for pending payments</dt><dd>{held ? '−' : ''}{amountText(main.balance.held, cur)}</dd></div>
+                <div class="tot end"><dt>Available balance</dt><dd>{amountText(main.balance.available, cur)} {cur}</dd></div>
+              </dl>
             {/if}
-          </dl>
-        </aside>
+          </div>
+
+          <aside class="spend" aria-label="Card">
+            <CardFace {card} holder={overview.customer.legalName} href="/dashboard/card" />
+            <dl class="spend-figs">
+              {#if card && cardAccount}
+                <div><dt>Available to spend</dt><dd>{amountText(cardAccount.balance.available, cardAccount.currency)} <small>{cardAccount.currency}</small></dd></div>
+                <div><dt>Card</dt><dd class="st">{card.status === 'active' ? 'Active' : card.status === 'frozen' ? 'Locked' : card.status === 'requested' ? 'Not active yet' : card.status}{card.dailyLimit ? ` · ${amountText(card.dailyLimit, card.currency)} a day` : ''}</dd></div>
+              {:else}
+                <div><dt>No card yet</dt><dd class="st">Order a card in the Diro app.</dd></div>
+              {/if}
+            </dl>
+          </aside>
+        </div>
       </div>
     </section>
 
@@ -140,7 +159,7 @@
             </ul>
             <a class="more" href="/dashboard/activity">See all activity</a>
           {:else}
-            <p class="bk-empty">Nothing on this account yet. Receive money or crypto to get started.</p>
+            <p class="bk-empty">Nothing on this account yet.</p>
           {/if}
         </div>
       {:else}
@@ -159,21 +178,10 @@
     </section>
 
     <aside class="rail">
-      <section class="bk-panel common rise" style="--d: 140ms" aria-labelledby="ca-title">
-        <h2 id="ca-title" class="eyebrow">Common actions</h2>
-        <ul class="links">
-          <li><a href="/dashboard/send">Send money or crypto</a></li>
-          <li><a href="/dashboard/receive?account={main.id}">Receive on {main.name}</a></li>
-          <li><a href="/dashboard/send?tab=exchange">Exchange money and crypto</a></li>
-          <li><a href="/pay">Pay a DIRACO invoice</a></li>
-          <li><a href="/dashboard/card">{!card ? 'Order a card' : card.status === 'frozen' ? 'Unfreeze your card' : 'Freeze or manage your card'}</a></li>
-          <li><a href="/dashboard/accounts">Open an account or wallet</a></li>
-          <li><a href="/dashboard/profile">Edit your details</a></li>
-        </ul>
-      </section>
+      <InApp compact title="Send, exchange or lock your card" text="Every change is made in the Diro app on your iPhone and confirmed with Face ID. The website only shows your money." />
 
       <section class="bk-panel accts rise" style="--d: 180ms" aria-labelledby="ac-title">
-        <h2 id="ac-title" class="eyebrow">Accounts</h2>
+        <h2 id="ac-title" class="sec">Your accounts</h2>
         <ul class="acc-list">
           {#each accounts as a}
             <li>
@@ -184,8 +192,13 @@
             </li>
           {/each}
         </ul>
+        {#if overview.totals.length}
+          <dl class="acc-total">
+            <dt>Total</dt>
+            <dd>{#each overview.totals as t}<span>{amountText(t.available, t.currency)} {t.currency}</span>{/each}</dd>
+          </dl>
+        {/if}
       </section>
-      <SandboxNote />
     </aside>
   </div>
 {/if}
@@ -196,19 +209,41 @@
   @media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
 
   .sum { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); grid-template-areas: 'summary rail' 'tabs rail'; gap: 1.5rem; align-items: start; }
-  .summary { grid-area: summary; padding: 0; overflow: hidden; }
+  .summary { grid-area: summary; border-radius: 28px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 2px rgba(14, 42, 63, 0.06), 0 12px 32px rgba(14, 42, 63, 0.08); }
+
+  /* Diro Home: the "Diraco blue" gradient header with the person, the balance and the two pills */
+  .hero { padding: 1.75rem 1.75rem 2.75rem; color: #ffffff; background: linear-gradient(180deg, #1f4e96 0%, #2b6cb8 38%, #6295d1 78%, #b9d4ec 100%); }
+  .who { display: flex; align-items: center; gap: 0.875rem; margin-bottom: 1.75rem; }
+  .av { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 999px; background: #ffffff; color: #0e2a3f; font-family: var(--ad-heading-font); font-weight: 700; }
+  .who em { display: block; font-style: normal; font-size: 0.875rem; opacity: 0.85; }
+  .who b { display: block; font-family: var(--ad-heading-font); font-size: 1.125rem; font-weight: 700; }
+  .hero .cap { margin: 0; font-size: 0.9375rem; font-weight: 500; color: rgba(255, 255, 255, 0.9); }
+  .hero .big { margin: 0.25rem 0 0.75rem; font-family: var(--ad-heading-font); font-size: clamp(2.75rem, 5vw, 3.75rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .hero .big small { font-size: 0.5em; font-weight: 700; color: rgba(255, 255, 255, 0.85); letter-spacing: 0; }
+  .hero .big .frac { font-size: 1em; }
+  .pill { display: inline-block; margin: 0; padding: 0.3rem 0.75rem; border-radius: 999px; background: rgba(255, 255, 255, 0.22); font-size: 0.8125rem; }
+  .hero-acts { display: flex; gap: 0.75rem; margin-top: 1.5rem; flex-wrap: wrap; }
+  .h-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.875rem; padding: 0 1.5rem; border: 0; border-radius: 999px; font: inherit; font-family: var(--ad-heading-font); font-size: 1rem; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .h-btn.dark { background: #0e2a3f; color: #ffffff; }
+  .h-btn.light { background: #ffffff; color: #0e2a3f; }
+
+  .sheet { position: relative; margin-top: -1.25rem; padding: 1.5rem 1.75rem 1.75rem; border-radius: 28px 28px 0 0; background: #ffffff; }
+  .sec { margin: 0 0 1rem; font-family: var(--ad-heading-font); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
+  .sec .acc-no { display: block; margin-top: 0.25rem; font-family: var(--font-sans); font-size: 0.8125rem; font-weight: 500; color: var(--ad-muted); font-variant-numeric: tabular-nums; }
+  .quick { display: flex; gap: 1rem; list-style: none; margin: 0 0 1.75rem; padding: 0; overflow-x: auto; scrollbar-width: none; }
+  .quick::-webkit-scrollbar { display: none; }
+  .quick a { display: grid; justify-items: center; gap: 0.5rem; width: 5.5rem; font-size: 0.8125rem; text-align: center; color: var(--ad-muted); text-decoration: none; }
+  .q-ic { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 999px; background: #f4f5f7; color: #2b57a0; transition: background 0.15s; }
+  .quick a:hover .q-ic { background: #eaf0f9; }
+  .acc-total { display: flex; justify-content: space-between; gap: 1rem; margin: 0.75rem 0 0; padding-top: 0.75rem; border-top: 1px solid var(--ad-line); font-family: var(--ad-heading-font); }
+  .acc-total dt, .acc-total dd { margin: 0; }
+  .acc-total dd { display: grid; justify-items: end; gap: 0.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .tabs { grid-area: tabs; }
   .rail { grid-area: rail; display: grid; gap: 1.25rem; min-width: 0; }
 
-  .eyebrow { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ad-muted); }
-  .sum-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.25rem 1rem; padding: 1.25rem 1.75rem; border-bottom: 1px solid var(--ad-line); }
-  .sum-head .eyebrow { grid-column: 1 / -1; }
-  .sum-head h2 { margin: 0; font-size: 1.25rem; }
-  .sum-head h2 span { font-weight: 500; color: var(--ad-muted); }
-  .acc-no { margin: 0; font-size: 0.8125rem; color: var(--ad-muted); font-variant-numeric: tabular-nums; }
 
   .sum-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); }
-  .stmt { padding: 1.5rem 1.75rem 1.75rem; min-width: 0; }
+  .stmt { padding: 0 1.75rem 0 0; min-width: 0; }
   .cap { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--ad-muted); }
   .big { margin: 0.375rem 0 1.25rem; font-family: var(--ad-heading-font); font-size: clamp(2.25rem, 3.4vw, 3rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums; }
   .big small { font-size: 0.42em; font-weight: 700; letter-spacing: 0; color: var(--ad-muted); }
@@ -224,14 +259,13 @@
   .lines .tot dt { color: var(--ad-text); font-weight: 600; }
   .lines .end dd { font-family: var(--ad-heading-font); font-size: 1.125rem; font-weight: 800; }
 
-  .spend { display: grid; align-content: start; gap: 1.25rem; padding: 1.5rem 1.75rem; background: var(--ad-fill); min-width: 0; }
+  .spend { display: grid; align-content: start; gap: 1.25rem; padding: 1.25rem; border-radius: 20px; background: #f4f5f7; min-width: 0; }
   .spend-figs { display: grid; gap: 0.875rem; margin: 0; }
   .spend-figs dt { font-size: 0.75rem; font-weight: 600; color: var(--ad-muted); }
   .spend-figs dd { margin: 0.125rem 0 0; font-family: var(--ad-heading-font); font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .spend-figs dd small { font-size: 0.75rem; color: var(--ad-muted); }
   .spend-figs dd.st { font-family: inherit; font-size: 0.875rem; font-weight: 500; text-transform: none; }
 
-  .m-acts { display: none; }
 
   .tablist { display: flex; gap: 1.75rem; margin: -0.25rem 0 1rem; border-bottom: 1px solid var(--ad-line); }
   .tablist button { position: relative; padding: 0.5rem 0 0.875rem; border: 0; background: none; font: inherit; font-size: 0.9375rem; font-weight: 600; color: var(--ad-muted); cursor: pointer; }
@@ -251,17 +285,13 @@
   .rows .a { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
   .rows .a.in { color: var(--ad-success); }
   .st-rows li { grid-template-columns: minmax(0, 1fr) auto; }
-  .dl, .more, .links a { color: var(--ad-text); font-weight: 600; }
+  .dl, .more { color: var(--ad-text); font-weight: 600; }
   .dl { font-size: 0.875rem; }
   .more { display: inline-block; margin-top: 1rem; font-size: 0.875rem; }
   .note { margin: 0.75rem 0 0; font-size: 0.8125rem; color: var(--ad-muted); }
 
   .rail .bk-panel { padding: 1.25rem; }
-  .links, .acc-list { list-style: none; margin: 0.75rem 0 0; padding: 0; }
-  .links a { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ad-line); font-size: 0.875rem; text-decoration: none; }
-  .links li:last-child a { border-bottom: 0; }
-  .links a::after { content: '›'; font-size: 1.125rem; line-height: 1; color: var(--ad-muted); }
-  .links a:hover { text-decoration: underline; }
+  .acc-list { list-style: none; margin: 0.75rem 0 0; padding: 0; }
   .acc-list a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.75rem; margin: 0 -0.625rem; padding: 0.5rem 0.625rem; border-radius: 12px; color: inherit; text-decoration: none; }
   .acc-list a:hover { background: var(--ad-fill); }
   .acc-list a[aria-current='true'] { background: var(--ad-fill); }
@@ -277,22 +307,18 @@
   /* phone: app style — card first, balance, a pill to send, then activity and accounts */
   @media (max-width: 720px) {
     .sum { grid-template-areas: 'summary' 'tabs' 'rail'; gap: 1rem; }
-    .sum-head { grid-template-columns: minmax(0, 1fr); padding: 1rem 1.25rem; }
-    .sum-body { grid-template-columns: minmax(0, 1fr); }
-    .spend { order: -1; padding: 1.25rem; background: none; }
+      .sum-body { grid-template-columns: minmax(0, 1fr); }
+    .spend { order: -1; }
     .spend :global(.bank-card) { max-width: 22rem; margin: 0 auto; width: 100%; }
     .spend-figs { grid-template-columns: 1fr 1fr; }
-    .stmt { padding: 0 1.25rem 1.25rem; }
-    .big { font-size: 2.25rem; margin-bottom: 0.75rem; }
+    .stmt { padding: 0; }
+    .hero { padding: 1.5rem 1.25rem 2.5rem; }
+    .sheet { padding: 1.25rem; }
+    .sum-body { gap: 1.25rem; }
     .lines { font-size: 0.875rem; }
-    .m-acts { display: grid; gap: 0.75rem; margin-top: 1.25rem; }
-    .m-more { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; margin: 0 -1.25rem; padding: 0 1.25rem; }
-    .m-more::-webkit-scrollbar { display: none; }
-    .m-more a { flex: 0 0 auto; padding: 0.5rem 1rem; border-radius: 999px; background: var(--ad-fill); color: var(--ad-text); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
     .tabs { padding: 1.25rem; }
     .rows li { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; }
     .rows .d { grid-column: 1 / -1; font-size: 0.75rem; }
     .rail { grid-template-columns: minmax(0, 1fr); }
-    .common { display: none; }
   }
 </style>

@@ -5,9 +5,7 @@ import {
   AuthenticError,
   AuthenticLogin,
   type Channel,
-  type CreatedLoginRequest,
   type LoginRequestState,
-  type Transaction,
   type VerifiedLogin
 } from '@authic/login-server';
 import { secureCookies, siteUrl } from './centralAuth';
@@ -181,20 +179,6 @@ export function checkAuthenticRateLimit(input: { ip?: string; sessionKey?: strin
   return true;
 }
 
-/** Step-up payment approval helper (optional for high-value transfers). */
-export async function createPaymentApproval(
-  transaction: Transaction,
-  requester?: { ip?: string; userAgent?: string; location?: string },
-  channel: Channel = 'qr'
-): Promise<CreatedLoginRequest> {
-  return authenticClient().createLoginRequest({
-    channel,
-    returnUrl: channel === 'app' ? authenticReturnUrl() : undefined,
-    requester,
-    transaction
-  });
-}
-
 /** The value of one line ("code=K7Q4M2") of the signed approval text. */
 export function signedLine(state: LoginRequestState, name: string): string | undefined {
   const line = (state.result?.signedPayload ?? '').split('\n').find((l) => l.startsWith(`${name}=`));
@@ -211,14 +195,6 @@ export function verifyLoginApproval(client: AuthenticLogin, state: LoginRequestS
     throw new AuthenticError(400, 'code_mismatch', 'Approved a different code');
   }
   return verified;
-}
-
-/** Verifies a payment approval with exact transaction matching before executing any transfer. */
-export function verifyPaymentApproval(
-  state: LoginRequestState,
-  expected: { id: string; transaction: Transaction }
-): VerifiedLogin {
-  return authenticClient().verifyApproval(state, expected);
 }
 
 /** Test-only helper to clear in-memory pending requests and rate-limit buckets. */

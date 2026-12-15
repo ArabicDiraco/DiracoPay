@@ -26,7 +26,7 @@
   .bank-card.off .bc-number, .bank-card.off .bc-logo { opacity: 0.55; }
   .bc-top, .bc-bottom { position: relative; display: flex; justify-content: space-between; }
   .bc-top { align-items: center; }
-  .bc-bottom { align-items: end; }
+  .bc-bottom { align-items: end; gap: 0.75rem; }
   .bc-logo { height: 1.875rem; width: auto; }
   .bc-chip { width: 2.25rem; height: 1.625rem; border-radius: 0.375rem; background: #d9dbe0; }
   .bc-number { position: relative; margin: 0; font-family: var(--ad-heading-font); font-weight: 600; font-size: 1.125rem; letter-spacing: 0.04em; }

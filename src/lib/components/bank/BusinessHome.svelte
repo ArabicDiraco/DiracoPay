@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { amountText, ASSET_NAMES, dateTime, isCrypto, money, NETWORK_NAMES, type BankOverview, type BankSales, type BankTransfer } from '$lib/bank';
   import Coin from './Coin.svelte';
   import SalesChart from './SalesChart.svelte';
@@ -7,13 +6,13 @@
 
   /**
    * Home of a business account: what came in today, this week and this month, a chart of sales per day, quick ways to
-   * get paid, the latest sales, payments waiting for a second approval, and the balances.
+   * get paid, the latest sales, payments waiting for a second approval, and the balances. To look at only: creating
+   * links and approving payments are done in the Diro app.
    */
   export let overview: BankOverview;
   export let sales: BankSales | null;
   export let approvals: BankTransfer[] = [];
   export let role = 'viewer';
-  export let message: string | null = null;
 
   $: main = overview.accounts.find((a) => !isCrypto(a.currency))?.currency ?? 'AED';
   $: totals = sales?.totals.find((t) => t.currency === main) ?? sales?.totals[0] ?? null;
@@ -21,18 +20,16 @@
   $: days = (sales?.days ?? []).filter((d) => d.currency === cur);
   $: mainAccount = overview.accounts.find((a) => a.currency === cur) ?? overview.accounts[0];
   $: canApprove = ['owner', 'admin', 'approver'].includes(role);
-  $: canSell = role !== 'viewer';
-  let deciding = '';
 </script>
 
 <div class="kpis rise" style="--d: 60ms">
   <div class="kpi">
     <span>Sales today</span>
-    <b>{amountText(totals?.today ?? '0.00', cur)}&nbsp;<small>{cur}</small></b>
+    <b>{amountText(totals?.today ?? '0.00', cur)} <small>{cur}</small></b>
   </div>
   <div class="kpi">
     <span>Last 7 days</span>
-    <b>{amountText(totals?.week ?? '0.00', cur)}&nbsp;<small>{cur}</small></b>
+    <b>{amountText(totals?.week ?? '0.00', cur)} <small>{cur}</small></b>
   </div>
   <div class="kpi">
     <span>This month</span>
@@ -41,7 +38,7 @@
   </div>
   <div class="kpi kpi--dark">
     <span>Balance</span>
-    <b>{amountText(mainAccount?.balance.available ?? '0.00', cur)}&nbsp;<small>{cur}</small></b>
+    <b>{amountText(mainAccount?.balance.available ?? '0.00', cur)} <small>{cur}</small></b>
     <em>{mainAccount?.number ?? ''}</em>
   </div>
 </div>
@@ -62,18 +59,10 @@
 
   <section class="getpaid rise" style="--d: 160ms" aria-labelledby="gp-title">
     <h2 id="gp-title">Get paid</h2>
-    <p>Customers pay by card or crypto. The money lands in your {cur} account, minus a small fee.</p>
-    {#if canSell}
-      <div class="gp-actions">
-        <a href="/dashboard/get-paid?new=link" class="gp"><span aria-hidden="true">🔗</span><b>Payment link</b><em>Send by WhatsApp, email or chat</em></a>
-        <a href="/dashboard/get-paid?new=qr" class="gp"><span aria-hidden="true">▦</span><b>QR code</b><em>Print it for your counter</em></a>
-      </div>
-    {/if}
-    <p class="gp-count">{sales?.activeLinks ?? 0} active {(sales?.activeLinks ?? 0) === 1 ? 'link' : 'links'} · <a href="/dashboard/get-paid">Manage</a></p>
+    <p>Customers pay by card or crypto. The money lands in your {cur} account, minus a small fee. New payment links and QR codes are made in the Diro app.</p>
+    <p class="gp-count">{sales?.activeLinks ?? 0} active {(sales?.activeLinks ?? 0) === 1 ? 'link' : 'links'} · <a href="/dashboard/get-paid">See them</a></p>
   </section>
 </div>
-
-{#if message}<p class="alert alert--success" role="status">{message}</p>{/if}
 
 {#if approvals.length}
   <section class="bk-panel rise" style="--d: 200ms" aria-labelledby="ap-title">
@@ -87,17 +76,10 @@
             <em>{t.description || t.reference} · {dateTime(t.createdAtUtc)}{t.cryptoNetwork ? ` · ${NETWORK_NAMES[t.cryptoNetwork] ?? t.cryptoNetwork}` : ''}</em>
           </span>
           <span class="bk-amt">{money(t.amount, t.currency)}</span>
-          {#if canApprove}
-            <form method="POST" action="?/decide" class="ap-btns" use:enhance={() => { deciding = t.id; return async ({ update }) => { deciding = ''; await update(); }; }}>
-              <input type="hidden" name="id" value={t.id} />
-              <button class="btn btn--secondary btn--sm" name="decision" value="reject" disabled={deciding === t.id}>Reject</button>
-              <button class="btn btn--sm" name="decision" value="approve" disabled={deciding === t.id}>Approve</button>
-            </form>
-          {/if}
         </li>
       {/each}
     </ul>
-    {#if !canApprove}<p class="hint">An owner, admin or approver decides on these.</p>{/if}
+    <p class="hint">{canApprove ? 'Approve or reject these in the Diro app.' : 'An owner, admin or approver decides on these in the Diro app.'}</p>
   </section>
 {/if}
 
@@ -120,7 +102,7 @@
   </section>
 
   <section class="bk-panel rise" style="--d: 280ms" aria-labelledby="bal-title">
-    <div class="sec-head"><h2 id="bal-title">Accounts</h2><a href="/dashboard/accounts">Open an account</a></div>
+    <div class="sec-head"><h2 id="bal-title">Accounts</h2><a href="/dashboard/accounts">All accounts</a></div>
     <ul class="bk-list">
       {#each overview.accounts as a}
         <li class="bk-row">
@@ -131,7 +113,7 @@
       {/each}
     </ul>
     <div class="acts">
-      <a href="/dashboard/send" class="btn btn--secondary btn--sm">Pay out</a>
+      <a href="/dashboard/send" class="btn btn--secondary btn--sm">Payouts</a>
       <a href="/dashboard/card" class="btn btn--secondary btn--sm">Cards</a>
       <a href="/dashboard/team" class="btn btn--secondary btn--sm">Team</a>
     </div>
@@ -142,9 +124,10 @@
 
 <style>
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-  .kpi { display: grid; gap: 0.25rem; align-content: start; padding: 1.125rem 1.25rem; border-radius: var(--radius-lg); background: #ffffff; border: 1px solid var(--ad-border); min-width: 0; }
+  .kpi { display: grid; gap: 0.25rem; align-content: start; padding: 1.125rem 1.25rem; border-radius: var(--radius-lg); background: #f4f5f7; border: 0; min-width: 0; }
   .kpi span { font-size: 0.8125rem; color: var(--ad-muted); }
-  .kpi b { font-family: var(--ad-heading-font); font-size: clamp(1.25rem, 1.9vw, 1.5rem); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .kpi b { font-family: var(--ad-heading-font); font-size: clamp(1.25rem, 1.9vw, 1.5rem); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .kpi b small { white-space: nowrap; }
   .kpi small { font-size: 0.8125rem; font-weight: 600; color: var(--ad-muted); letter-spacing: 0; }
   .kpi em { font-style: normal; font-size: 0.75rem; color: var(--ad-muted); font-variant-numeric: tabular-nums; }
   .kpi--dark { background: var(--ad-ink); color: #ffffff; }
@@ -160,20 +143,13 @@
   .sub { margin: 0.25rem 0 0.75rem; font-size: 0.8125rem; color: var(--ad-muted); }
   .count { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; margin-left: 0.375rem; padding: 0 0.375rem; border-radius: 999px; background: var(--ad-notice-bg); color: #5b4a2c; font-size: 0.75rem; vertical-align: 0.125rem; }
 
-  .getpaid { display: grid; gap: 0.875rem; padding: 1.5rem; border-radius: var(--radius-xl); background: #ffffff; border: 1px solid var(--ad-border); }
+  .getpaid { display: grid; gap: 0.875rem; padding: 1.5rem; border-radius: var(--radius-xl); background: #f4f5f7; border: 0; }
   .getpaid h2 { margin: 0; font-size: 1.125rem; }
   .getpaid > p { margin: 0; font-size: 0.875rem; color: var(--ad-muted); }
-  .gp-actions { display: grid; gap: 0.75rem; }
-  .gp { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 0.75rem; align-items: center; padding: 0.875rem 1rem; border-radius: var(--radius-lg); background: #ffffff; color: var(--ad-ink); text-decoration: none; border: 1px solid var(--ad-border); }
-  .gp:hover { border-color: var(--ad-border-strong); }
-  .gp span { grid-row: span 2; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 12px; background: var(--ad-fill); font-size: 1.125rem; }
-  .gp b { font-size: 0.9375rem; }
-  .gp em { font-style: normal; font-size: 0.8125rem; color: var(--ad-muted); }
   .gp-count { font-size: 0.8125rem !important; }
   .gp-count a { color: var(--ad-ink); font-weight: 600; }
 
   .ap { grid-template-columns: auto minmax(0, 1fr) auto auto; }
-  .ap-btns { display: flex; gap: 0.5rem; }
   .hint { margin: 0.75rem 0 0; font-size: 0.8125rem; color: var(--ad-muted); }
   .method { font-size: 1rem; }
   .acts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
@@ -186,6 +162,5 @@
   }
   @media (max-width: 640px) {
     .ap { grid-template-columns: auto minmax(0, 1fr) auto; }
-    .ap-btns { grid-column: 1 / -1; justify-content: end; }
   }
 </style>

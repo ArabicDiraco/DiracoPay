@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import type { Cookies } from '@sveltejs/kit';
 import type { PayUser } from '$lib/server/authFlow';
 import { backend } from '$lib/server/store';
-import type { BankAccount, BankActivity, BankCard, BankCustomer, BankMembership, BankOverview, BankReceive, BankTransfer, BankQuote, BankBeneficiary, BankPage, BankStatement,
+import type { BankAccount, BankActivity, BankCard, BankCustomer, BankMembership, BankOverview, BankReceive, BankTransfer, BankBeneficiary, BankPage, BankStatement,
   BankMember, BankPaymentLink, BankSales, BankLinkPayment, PublicLink, LinkReceipt } from '$lib/bank';
 
 /**
@@ -49,7 +48,9 @@ async function token(user: PayUser, fresh = false): Promise<string> {
     res = await fetch(`${api.url}/api/v1/diraco-pay/session`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json', 'X-Diraco-Pay-Key': api.key },
-      body: JSON.stringify({ centralUserId: user.id, email: user.email, name: user.displayName }),
+      // A read-only session: the website shows the bank; every change is made in the Diro app (the backend refuses
+      // anything but GET for this token).
+      body: JSON.stringify({ centralUserId: user.id, email: user.email, name: user.displayName, access: 'read' }),
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
   } catch {
@@ -68,6 +69,8 @@ export function forgetBankSession(userId: string) {
 }
 
 async function call<T>(user: PayUser, path: string, init: RequestInit = {}, retried = false, prefix = '/api/v1/banking'): Promise<T> {
+  // The website only reads the bank. Changes to money and settings are made in the Diro app.
+  if (init.method && init.method.toUpperCase() !== 'GET') throw new BankError(403, 'Make this change in the Diro app.', 'read_only');
   const t = await token(user, retried);
   let res: Response;
   try {
@@ -141,11 +144,8 @@ const ref = (r: string) => encodeURIComponent(r);
 
 export const bank = {
   memberships: (u: PayUser) => call<BankMembership[]>(u, '/customers'),
-  register: (u: PayUser, input: { legalName: string; dateOfBirth: string; countryCode: string; currency: string; phone?: string }) =>
-    call<BankCustomer>(u, '/customers', post({ type: 'personal', displayName: input.legalName, ...input })),
   overview: (u: PayUser, r: string) => call<BankOverview>(u, `/customers/${ref(r)}/overview`),
   accounts: (u: PayUser, r: string) => call<BankAccount[]>(u, `/customers/${ref(r)}/accounts`),
-  openAccount: (u: PayUser, r: string, currency: string, name: string) => call<BankAccount>(u, `/customers/${ref(r)}/accounts`, post({ currency, name })),
   activity: (u: PayUser, r: string, q: { accountId?: string; page?: number; pageSize?: number } = {}) => {
     const p = new URLSearchParams();
     if (q.accountId) p.set('accountId', q.accountId);
@@ -154,14 +154,7 @@ export const bank = {
     return call<BankPage<BankActivity>>(u, `/customers/${ref(r)}/activity?${p}`);
   },
   receive: (u: PayUser, r: string, accountId: string) => call<BankReceive>(u, `/customers/${ref(r)}/accounts/${ref(accountId)}/receive`),
-  testDeposit: (u: PayUser, r: string, accountId: string, amount: string, network: string) =>
-    call<BankActivity>(u, `/customers/${ref(r)}/accounts/${ref(accountId)}/simulate-deposit`, post({ amount, network })),
   beneficiaries: (u: PayUser, r: string) => call<BankBeneficiary[]>(u, `/customers/${ref(r)}/beneficiaries`),
-  addBeneficiary: (u: PayUser, r: string, input: Record<string, string>) => call<BankBeneficiary>(u, `/customers/${ref(r)}/beneficiaries`, post(input)),
-  quote: (u: PayUser, r: string, sellCurrency: string, buyCurrency: string, sellAmount: string) =>
-    call<BankQuote>(u, `/customers/${ref(r)}/quotes`, post({ sellCurrency, buyCurrency, sellAmount })),
-  transfer: (u: PayUser, r: string, input: Record<string, unknown>, idempotencyKey?: string) =>
-    call<BankTransfer>(u, `/customers/${ref(r)}/transfers`, post({ ...input, idempotencyKey: idempotencyKey || randomUUID() })),
   statement: (u: PayUser, r: string, accountId: string, from?: string, to?: string) =>
     call<BankStatement>(u, `/customers/${ref(r)}/accounts/${ref(accountId)}/statement?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`),
   /** The statement of one account for a period as a CSV file, for downloading. */
@@ -170,34 +163,13 @@ export const bank = {
   transfers: (u: PayUser, r: string) => call<BankPage<BankTransfer>>(u, `/customers/${ref(r)}/transfers?page=1&pageSize=50`),
   transferById: (u: PayUser, r: string, id: string) => call<BankTransfer>(u, `/customers/${ref(r)}/transfers/${ref(id)}`),
   cards: (u: PayUser, r: string) => call<BankCard[]>(u, `/customers/${ref(r)}/cards`),
-  orderCard: (u: PayUser, r: string, accountId: string, form: 'virtual' | 'physical') => call<BankCard>(u, `/customers/${ref(r)}/cards`, post({ accountId, form })),
-  cardAction: (u: PayUser, r: string, id: string, action: 'freeze' | 'unfreeze' | 'activate' | 'cancel') =>
-    call<BankCard>(u, `/customers/${ref(r)}/cards/${ref(id)}/${action}`, post({})),
-  registerBusiness: (u: PayUser, input: { legalName: string; displayName: string; registrationNumber: string; countryCode: string; currency: string; phone?: string }) =>
-    call<BankCustomer>(u, '/customers', post({ type: 'business', ...input })),
-  updateProfile: (u: PayUser, r: string, input: { displayName?: string; phone?: string; dualApprovalThreshold?: string }) =>
-    call<BankCustomer>(u, `/customers/${ref(r)}`, { method: 'PATCH', body: JSON.stringify(input) }),
   customer: (u: PayUser, r: string) => call<BankCustomer & { dualApprovalThreshold?: string | null }>(u, `/customers/${ref(r)}`),
   members: (u: PayUser, r: string) => call<BankMember[]>(u, `/customers/${ref(r)}/members`),
-  addMember: (u: PayUser, r: string, email: string, role: string) => call<BankMember>(u, `/customers/${ref(r)}/members`, post({ email, role })),
-  updateMember: (u: PayUser, r: string, id: string, role: string) =>
-    call<BankMember>(u, `/customers/${ref(r)}/members/${ref(id)}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
-  removeMember: (u: PayUser, r: string, id: string) => call<null>(u, `/customers/${ref(r)}/members/${ref(id)}`, { method: 'DELETE' }),
   pendingTransfers: (u: PayUser, r: string) => call<BankPage<BankTransfer>>(u, `/customers/${ref(r)}/transfers?status=pending_approval&page=1&pageSize=20`),
-  decide: (u: PayUser, r: string, id: string, decision: 'approve' | 'reject', note?: string) =>
-    call<BankTransfer>(u, `/customers/${ref(r)}/transfers/${ref(id)}/${decision}`, post({ note })),
   paymentLinks: (u: PayUser, r: string) => call<BankPaymentLink[]>(u, `/customers/${ref(r)}/payment-links`),
-  createLink: (u: PayUser, r: string, input: { accountId: string; title: string; description?: string; amount?: string; reusable: boolean; acceptCard: boolean; acceptCrypto: boolean; expiresInDays?: number }) =>
-    call<BankPaymentLink>(u, `/customers/${ref(r)}/payment-links`, post(input)),
-  cancelLink: (u: PayUser, r: string, id: string) => call<BankPaymentLink>(u, `/customers/${ref(r)}/payment-links/${ref(id)}/cancel`, post({})),
   sales: (u: PayUser, r: string) => call<BankSales>(u, `/customers/${ref(r)}/sales`),
   salesPayments: (u: PayUser, r: string, page = 1, linkId?: string) =>
     call<BankPage<BankLinkPayment>>(u, `/customers/${ref(r)}/sales/payments?page=${page}&pageSize=25${linkId ? `&linkId=${ref(linkId)}` : ''}`),
-  refundSale: (u: PayUser, r: string, id: string, reason?: string) =>
-    call<BankLinkPayment>(u, `/customers/${ref(r)}/sales/payments/${ref(id)}/refund`, post({ reason })),
-  testCardPayment: (u: PayUser, r: string, id: string, amount: string, merchant: string) =>
-    call<{ status: string; declineReason: string | null; amount: string; currency: string }>(u, `/customers/${ref(r)}/cards/${ref(id)}/simulate-payment`,
-      post({ amount, merchant, idempotencyKey: randomUUID() }))
 };
 
 /** For payers of a payment link (no sign-in): the link, and paying it. */
