@@ -176,6 +176,15 @@ public partial class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<PosSettlementLine> PosSettlementLines => Set<PosSettlementLine>();
     public DbSet<PosProviderEvent> PosProviderEvents => Set<PosProviderEvent>();
     public DbSet<PosEvent> PosEvents => Set<PosEvent>();
+    public DbSet<BillingPlan> BillingPlans => Set<BillingPlan>();
+    public DbSet<BillingPricingHistory> BillingPricingHistory => Set<BillingPricingHistory>();
+    public DbSet<BillingPolicy> BillingPolicies => Set<BillingPolicy>();
+    public DbSet<BillingSubscription> BillingSubscriptions => Set<BillingSubscription>();
+    public DbSet<BillingInvoice> BillingInvoices => Set<BillingInvoice>();
+    public DbSet<BillingPaymentAttempt> BillingPaymentAttempts => Set<BillingPaymentAttempt>();
+    public DbSet<BillingNotification> BillingNotifications => Set<BillingNotification>();
+    public DbSet<BillingWaiver> BillingWaivers => Set<BillingWaiver>();
+    public DbSet<BillingEvent> BillingEvents => Set<BillingEvent>();
     public DbSet<BankAdminInvestigation> BankAdminInvestigations => Set<BankAdminInvestigation>();
     public DbSet<BankWithdrawalLimit> BankWithdrawalLimits => Set<BankWithdrawalLimit>();
     public DbSet<BankAuthenticationChallenge> BankAuthenticationChallenges => Set<BankAuthenticationChallenge>();
@@ -1509,6 +1518,7 @@ public partial class ArabicDiracoDbContext : DbContext, IApplicationDbContext
 
         ConfigureBankSecurity(modelBuilder);
         ConfigurePos(modelBuilder);
+        ConfigureBilling(modelBuilder);
 
         modelBuilder.Entity<BankPaymentLink>(b =>
         {
@@ -1924,7 +1934,8 @@ public partial class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             .Where(e => (e.Entity is AuditLog || e.Entity is FinancialTransaction || e.Entity is BankTransaction || e.Entity is BankPosting ||
                          e.Entity is BankTransferEvent || e.Entity is BankWithdrawalAddressApproval || e.Entity is BankRecipientQuestionnaire ||
                          e.Entity is BankTransactionRiskAssessment || e.Entity is BankSecurityEvent ||
-                         e.Entity is PosStockMovement || e.Entity is PosCashMovement || e.Entity is PosEvent || e.Entity is PosSettlementLine) &&
+                         e.Entity is PosStockMovement || e.Entity is PosCashMovement || e.Entity is PosEvent || e.Entity is PosSettlementLine ||
+                         e.Entity is BillingPricingHistory || e.Entity is BillingPaymentAttempt || e.Entity is BillingNotification || e.Entity is BillingEvent) &&
                         (e.State == EntityState.Modified || e.State == EntityState.Deleted))
             .ToList();
 

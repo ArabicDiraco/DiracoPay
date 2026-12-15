@@ -50,6 +50,11 @@ public sealed class BankingPlatformModule : ICmsModule
             {
                 Key = BankingResources.Security, Label = "Crypto withdrawal security", Group = "Banking",
                 Actions = new[] { CmsActions.Read, CmsActions.Update, CmsActions.Publish, CmsActions.Manage }
+            },
+            new CmsResourceDefinition
+            {
+                Key = BankingResources.Billing, Label = "Account plans and monthly fees", Group = "Banking",
+                Actions = new[] { CmsActions.Read, CmsActions.Update, CmsActions.Publish, CmsActions.Manage }
             }
         },
         // The operations and compliance console lives in the admin app; each entry shows only to people who may read it.
@@ -66,7 +71,9 @@ public sealed class BankingPlatformModule : ICmsModule
             new CmsNavItem { Label = "Bank ledger", Path = "/banking/ledger", Icon = "scale", Group = "banking", Resource = BankingResources.Ledger,
                 Keywords = "reconciliation postings system accounts sandbox funding" },
             new CmsNavItem { Label = "Crypto security", Path = "/banking/security", Icon = "shield", Group = "banking", Resource = BankingResources.Security,
-                Keywords = "fraud whitelist withdrawal risk review scam hold alert investigation" }
+                Keywords = "fraud whitelist withdrawal risk review scam hold alert investigation" },
+            new CmsNavItem { Label = "Plans & billing", Path = "/banking/billing", Icon = "receipt", Group = "banking", Resource = BankingResources.Billing,
+                Keywords = "subscription monthly fee pricing plan invoice waive retry overdue package" }
         }
     };
 }
@@ -118,6 +125,8 @@ public static class BankingRegistration
         // Arabic Diraco POS: each payment provider is its own adapter; only the sandbox test acquirer exists so far.
         services.AddSingleton<IPosPaymentProvider, SandboxPosProvider>();
         services.AddScoped<PosService>();
+        services.AddScoped<BillingService>();
+        services.AddScoped<BillingOpsService>();
         return services;
     }
 }

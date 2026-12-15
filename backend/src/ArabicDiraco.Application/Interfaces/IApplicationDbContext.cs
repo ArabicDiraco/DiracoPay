@@ -173,6 +173,15 @@ public interface IApplicationDbContext
     DbSet<PosSettlementLine> PosSettlementLines { get; }
     DbSet<PosProviderEvent> PosProviderEvents { get; }
     DbSet<PosEvent> PosEvents { get; }
+    DbSet<BillingPlan> BillingPlans { get; }
+    DbSet<BillingPricingHistory> BillingPricingHistory { get; }
+    DbSet<BillingPolicy> BillingPolicies { get; }
+    DbSet<BillingSubscription> BillingSubscriptions { get; }
+    DbSet<BillingInvoice> BillingInvoices { get; }
+    DbSet<BillingPaymentAttempt> BillingPaymentAttempts { get; }
+    DbSet<BillingNotification> BillingNotifications { get; }
+    DbSet<BillingWaiver> BillingWaivers { get; }
+    DbSet<BillingEvent> BillingEvents { get; }
     DbSet<BankCard> BankCards { get; }
     DbSet<BankPaymentLink> BankPaymentLinks { get; }
     DbSet<BankLinkPayment> BankLinkPayments { get; }

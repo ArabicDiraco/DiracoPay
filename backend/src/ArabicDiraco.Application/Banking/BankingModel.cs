@@ -25,6 +25,11 @@ public static class BankingResources
     /// manage = security administrator (the policy).
     /// </summary>
     public const string Security = "banking.security";
+    /// <summary>
+    /// Account plans and monthly fees. read = billing reports; update = waive invoices, fee exceptions;
+    /// publish = approve plans that need review (and set a custom price); manage = plans, prices, retry schedule.
+    /// </summary>
+    public const string Billing = "banking.billing";
 }
 
 public static class BankCustomerTypes
@@ -81,7 +86,7 @@ public static class BankTransactionKinds
 {
     public const string Funding = "funding", Transfer = "transfer", Fx = "fx", ExternalOut = "external_out",
         ExternalReturn = "external_return", Card = "card", Reversal = "reversal", CryptoOut = "crypto_out", CryptoIn = "crypto_in",
-        LinkPayment = "link_payment", LinkRefund = "link_refund", PosSettlement = "pos_settlement";
+        LinkPayment = "link_payment", LinkRefund = "link_refund", PosSettlement = "pos_settlement", AccountFee = "account_fee";
 }
 
 public static class BankTransferTypes

@@ -248,6 +248,9 @@ public sealed partial class BankingService
         var errors = new CmsValidationErrors();
         var currency = Currency(input.Currency, errors, "currency");
         var name = Text(input.Name, 0, 80, errors, "name", false);
+        // The account plan decides which other currencies can be opened (AED is always included).
+        if (currency is not null && currency != "AED")
+            await BillingGate.RequireAsync(_db, m.Customer.Id, BankCrypto.IsCrypto(currency) ? BillingFeatures.CryptoWallet : BillingFeatures.MultiCurrency, ct);
         if (await _db.BankAccounts.CountAsync(a => a.CustomerId == m.Customer.Id && a.Status != BankAccountStatuses.Closed, ct) >= MaxAccountsPerCustomer)
             errors.AddOnce("currency", $"A customer can have up to {MaxAccountsPerCustomer} accounts.");
         if (errors.Count > 0) throw CmsException.Invalid("Check the account.", errors);
@@ -759,6 +762,7 @@ public sealed partial class BankingService
         var errors = new CmsValidationErrors();
         var form = (input.Form ?? "virtual").Trim().ToLowerInvariant();
         if (form is not ("virtual" or "physical")) errors.AddOnce("form", "Choose virtual or physical.");
+        else await BillingGate.RequireAsync(_db, m.Customer.Id, form == "virtual" ? BillingFeatures.VirtualCards : BillingFeatures.DebitCard, ct);
         var account = input.AccountId is { } aid
             ? await _db.BankAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == aid && a.CustomerId == m.Customer.Id && a.Status == BankAccountStatuses.Active, ct)
             : null;

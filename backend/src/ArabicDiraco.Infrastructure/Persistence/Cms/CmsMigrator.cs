@@ -140,6 +140,14 @@ public static class CmsMigrator
                 "PosLocations", "PosStaff", "PosDevices", "PosProducts", "PosStock", "PosStockMovements", "PosCustomers", "PosShifts", "PosCashMovements",
                 "PosOrders", "PosOrderLines", "PosPayments", "PosRefunds", "PosSettlements", "PosSettlementLines", "PosProviderEvents", "PosEvents"
             }).Concat(AppendOnly("PosStockMovements", "PosCashMovements", "PosSettlementLines", "PosEvents")).ToList()),
+
+        new("20261215_01_banking_billing",
+            "Account plans and monthly fees (sandbox): the plan catalogue with prices and what each includes, every pricing version, the retry schedule, each customer's plan with their consent to the price and to automatic collection, monthly invoices that keep the terms that applied, collection attempts, notifications sent, fee exceptions and the billing audit trail. Pricing history, attempts, notifications and the audit trail are append-only",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[]
+            {
+                "BillingPlans", "BillingPricingHistory", "BillingPolicies", "BillingSubscriptions", "BillingInvoices", "BillingPaymentAttempts",
+                "BillingNotifications", "BillingWaivers", "BillingEvents"
+            }).Concat(AppendOnly("BillingPricingHistory", "BillingPaymentAttempts", "BillingNotifications", "BillingEvents")).ToList()),
     };
 
     /// <summary>The DIRO ledger and payment history are append-only: the database refuses UPDATE and DELETE on them (PostgreSQL).</summary>

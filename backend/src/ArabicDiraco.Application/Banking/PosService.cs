@@ -59,6 +59,7 @@ public sealed partial class PosService
             if (!BankMemberRoles.CanInitiate(member.Role)) throw CmsException.Forbidden($"Your role ({member.Role}) can't take payments.");
             if (customer.Status != BankCustomerStatuses.Active) throw CmsException.Conflict("CUSTOMER_NOT_ACTIVE", "The business account isn't approved yet.");
         }
+        if (setup || sell) await BillingGate.RequireAsync(_db, customer.Id, BillingFeatures.Pos, ct);
         return new Merchant(customer, member);
     }
 

@@ -292,6 +292,7 @@ try
     builder.Services.AddHostedService<BrokerageMarketWorker>();
     builder.Services.AddHostedService<LedgerMirrorWorker>();
     if (builder.Configuration.GetValue("Banking:SecurityWorker", true)) builder.Services.AddHostedService<BankSecurityWorker>();
+    if (builder.Configuration.GetValue("Banking:BillingWorker", true)) builder.Services.AddHostedService<BillingWorker>();
     // Requests refused by the role policies are recorded as security events in the audit trail.
     builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, ArabicDiraco.Api.Controllers.v1.AuditingAuthorizationResultHandler>();
 
