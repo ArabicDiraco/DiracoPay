@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
 import { apiUrl, answer, BankError } from '$lib/server/bank';
 import { secureCookies } from '$lib/server/centralAuth';
 
@@ -32,14 +33,14 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 function localCredentials(): { email: string; password: string } | null {
-  const password = (process.env.ADMIN_LOCAL_PASSWORD || '').trim();
+  const password = (env.ADMIN_LOCAL_PASSWORD || process.env.ADMIN_LOCAL_PASSWORD || '').trim();
   if (!password) return null;
-  const email = (process.env.ADMIN_LOCAL_EMAIL || 'admin@diraco.com').trim().toLowerCase();
+  const email = (env.ADMIN_LOCAL_EMAIL || process.env.ADMIN_LOCAL_EMAIL || 'admin@diraco.com').trim().toLowerCase();
   return { email, password };
 }
 
 function key(): Buffer | null {
-  const s = (process.env.SESSION_SECRET || '').trim();
+  const s = (env.SESSION_SECRET || process.env.SESSION_SECRET || '').trim();
   return s.length >= 32 ? createHash('sha256').update('diro-staff:' + s).digest() : null;
 }
 

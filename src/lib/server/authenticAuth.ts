@@ -1,0 +1,204 @@
+import { randomBytes } from 'node:crypto';
+import type { Cookies } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
+import {
+  AuthenticError,
+  AuthenticLogin,
+  type Channel,
+  type CreatedLoginRequest,
+  type LoginRequestState,
+  type Transaction,
+  type VerifiedLogin
+} from '@authic/login-server';
+import { secureCookies, siteUrl } from './centralAuth';
+import { isSessionConfigured } from './session';
+import { safeRedirectPath } from './authFlow';
+
+/**
+ * Server-side "Log in with AUTHENTIC" integration (@authic/login-server).
+ *
+ * Security invariants:
+ * - Client secret stays strictly on the server (never sent to browser or logs).
+ * - Every login request id is kept server-side, bound to the browser that started it via an
+ *   HttpOnly cookie holding a random nonce. A second browser knowing a request id cannot finish login.
+ * - Every approval is cryptographically verified via `verifyApproval()` before a session is issued.
+ * - `/authentic/start` is rate-limited per IP and per browser session.
+ */
+
+export const AUTHENTIC_PENDING_COOKIE = 'diraco_authentic_pending';
+const PENDING_COOKIE_MAX_AGE = 180; // 3 minutes (requests live 2 minutes)
+const MAX_PENDING_ENTRIES = 5000;
+const RATE_WINDOW_MS = 2 * 60 * 1000;
+const MAX_STARTS_PER_IP = 12;
+const MAX_STARTS_PER_SESSION = 6;
+
+export interface PendingAuthenticLogin {
+  id: string;
+  channel: Channel;
+  returnTo: string;
+  expiresAt: number;
+}
+
+const pendingStore = new Map<string, PendingAuthenticLogin>();
+const ipBuckets = new Map<string, number[]>();
+const sessionBuckets = new Map<string, number[]>();
+
+function readEnv(name: string): string {
+  return (env[name] || process.env[name] || '').trim();
+}
+
+export function authenticBaseUrl(): string {
+  return (readEnv('AUTHENTIC_BASE') || 'https://api.authic.org').replace(/\/+$/, '');
+}
+
+export function authenticClientId(): string {
+  return readEnv('AUTHENTIC_CLIENT_ID');
+}
+
+export function authenticClientSecret(): string {
+  return readEnv('AUTHENTIC_CLIENT_SECRET');
+}
+
+/** Exact mobile-web return URL registered for Diraco Pay on the AUTHENTIC API. */
+export function authenticReturnUrl(): string {
+  return `${siteUrl()}/authentic/return`;
+}
+
+export function isAuthenticConfigured(): boolean {
+  return Boolean(authenticClientId() && authenticClientSecret() && isSessionConfigured());
+}
+
+export function authenticClient(customFetch?: typeof fetch): AuthenticLogin {
+  const clientId = authenticClientId();
+  const clientSecret = authenticClientSecret();
+  if (!clientId || !clientSecret) {
+    throw new Error('AUTHENTIC is not configured. Set AUTHENTIC_CLIENT_ID and AUTHENTIC_CLIENT_SECRET.');
+  }
+  return new AuthenticLogin({
+    baseUrl: authenticBaseUrl(),
+    clientId,
+    clientSecret,
+    fetch: customFetch
+  });
+}
+
+function prunePending(now = Date.now()) {
+  for (const [nonce, entry] of pendingStore) {
+    if (entry.expiresAt + 30_000 <= now) pendingStore.delete(nonce);
+  }
+  while (pendingStore.size >= MAX_PENDING_ENTRIES) {
+    const oldest = pendingStore.keys().next().value;
+    if (!oldest) break;
+    pendingStore.delete(oldest);
+  }
+}
+
+export function createPendingLogin(input: {
+  id: string;
+  channel: Channel;
+  returnTo?: string | null;
+  expiresAt: string;
+}): string {
+  prunePending();
+  const nonce = randomBytes(24).toString('base64url');
+  const parsedExpiry = Date.parse(input.expiresAt);
+  pendingStore.set(nonce, {
+    id: input.id,
+    channel: input.channel,
+    returnTo: safeRedirectPath(input.returnTo, '/dashboard'),
+    expiresAt: Number.isNaN(parsedExpiry) ? Date.now() + 120_000 : parsedExpiry
+  });
+  return nonce;
+}
+
+export function getPendingLogin(nonce: string | undefined): PendingAuthenticLogin | null {
+  if (!nonce) return null;
+  const entry = pendingStore.get(nonce);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt + 30_000) {
+    pendingStore.delete(nonce);
+    return null;
+  }
+  return entry;
+}
+
+export function consumePendingLogin(nonce: string | undefined): PendingAuthenticLogin | null {
+  const entry = getPendingLogin(nonce);
+  if (nonce) pendingStore.delete(nonce);
+  return entry;
+}
+
+export function deletePendingLogin(nonce: string | undefined) {
+  if (nonce) pendingStore.delete(nonce);
+}
+
+export function setPendingCookie(cookies: Cookies, nonce: string) {
+  cookies.set(AUTHENTIC_PENDING_COOKIE, nonce, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: secureCookies(),
+    maxAge: PENDING_COOKIE_MAX_AGE
+  });
+}
+
+export function clearPendingCookie(cookies: Cookies) {
+  cookies.delete(AUTHENTIC_PENDING_COOKIE, { path: '/', secure: secureCookies() });
+}
+
+function pruneBucket(map: Map<string, number[]>, key: string, now: number): number[] {
+  const existing = (map.get(key) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
+  map.set(key, existing);
+  return existing;
+}
+
+function recordBucket(map: Map<string, number[]>, key: string, list: number[], now: number) {
+  list.push(now);
+  map.set(key, list);
+  if (map.size > MAX_PENDING_ENTRIES) {
+    const oldest = map.keys().next().value;
+    if (oldest) map.delete(oldest);
+  }
+}
+
+/** Sliding-window rate limit for POST /authentic/start (per IP and per browser session). */
+export function checkAuthenticRateLimit(input: { ip?: string; sessionKey?: string }, now = Date.now()): boolean {
+  const ipList = input.ip ? pruneBucket(ipBuckets, input.ip, now) : null;
+  const sessList = input.sessionKey ? pruneBucket(sessionBuckets, input.sessionKey, now) : null;
+  if (ipList && ipList.length >= MAX_STARTS_PER_IP) return false;
+  if (sessList && sessList.length >= MAX_STARTS_PER_SESSION) return false;
+  if (input.ip && ipList) recordBucket(ipBuckets, input.ip, ipList, now);
+  if (input.sessionKey && sessList) recordBucket(sessionBuckets, input.sessionKey, sessList, now);
+  return true;
+}
+
+/** Step-up payment approval helper (optional for high-value transfers). */
+export async function createPaymentApproval(
+  transaction: Transaction,
+  requester?: { ip?: string; userAgent?: string; location?: string },
+  channel: Channel = 'qr'
+): Promise<CreatedLoginRequest> {
+  return authenticClient().createLoginRequest({
+    channel,
+    returnUrl: channel === 'app' ? authenticReturnUrl() : undefined,
+    requester,
+    transaction
+  });
+}
+
+/** Verifies a payment approval with exact transaction matching before executing any transfer. */
+export function verifyPaymentApproval(
+  state: LoginRequestState,
+  expected: { id: string; transaction: Transaction }
+): VerifiedLogin {
+  return authenticClient().verifyApproval(state, expected);
+}
+
+/** Test-only helper to clear in-memory pending requests and rate-limit buckets. */
+export function resetAuthenticStoresForTests() {
+  pendingStore.clear();
+  ipBuckets.clear();
+  sessionBuckets.clear();
+}
+
+export { AuthenticError };

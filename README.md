@@ -2,7 +2,7 @@
 
 Diraco Pay, meant for **pay.diraco.com**: the Diraco banking app (accounts, card, crypto wallets for USDC, BTC and ETH, send and receive, exchange) and the place to pay DIRACO invoices. SvelteKit, in the Arabic Diraco house style. Everything banking runs on the backend in `backend/`, **in the sandbox**: no real money or crypto moves.
 
-Platform documents: [ARCHITECTURE.md](ARCHITECTURE.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [SECURITY.md](SECURITY.md) · [COMPLIANCE_REQUIREMENTS.md](COMPLIANCE_REQUIREMENTS.md) · [ROADMAP.md](ROADMAP.md) · [open-source evaluation](docs/integrations/OSS_EVALUATION.md)
+Platform documents: [ARCHITECTURE.md](ARCHITECTURE.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [AUTHENTIC.md](AUTHENTIC.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [SECURITY.md](SECURITY.md) · [COMPLIANCE_REQUIREMENTS.md](COMPLIANCE_REQUIREMENTS.md) · [ROADMAP.md](ROADMAP.md) · [open-source evaluation](docs/integrations/OSS_EVALUATION.md)
 
 ## Pages
 
@@ -10,6 +10,7 @@ Platform documents: [ARCHITECTURE.md](ARCHITECTURE.md) · [API_DOCUMENTATION.md]
 |---|---|---|
 | `/` | Home: hero with phone mock-up, what you can pay with, guides slider (newest blog posts), three columns, two picture-and-text sections | `src/routes/+page.svelte` |
 | `/app` | Get the App: install Diraco Pay on the home screen (web app, `static/manifest.webmanifest`); linked from the navbar on phones and from the footer | `src/routes/app/+page.svelte` |
+| `/authentic` | AUTHENTIC: dedicated iOS authenticator & Face ID Secure Enclave approval guide, 6 app screens, security architecture, and SDK overview (see [AUTHENTIC.md](AUTHENTIC.md)) | `src/routes/authentic/+page.svelte` |
 | `/pay` | How paying works, with a screenshot of the app and Get the App. (The old web form is still at this address for direct POSTs and `/pay/review`.) | `src/routes/pay/` |
 | `/pay/review` | Step 2: check the details, confirm or change | `src/routes/pay/review/` |
 | `/payments/{id}` | Step 3: receipt (printable) | `src/routes/payments/[id]/` |

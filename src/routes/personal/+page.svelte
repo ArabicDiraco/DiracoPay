@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/stores';
+  import StoreBadges from '$lib/components/StoreBadges.svelte';
   import AppShot from '$lib/components/app/AppShot.svelte';
   import ScreenFeature from '$lib/components/app/ScreenFeature.svelte';
   import ScreenRow from '$lib/components/app/ScreenRow.svelte';
@@ -38,10 +39,7 @@
         <li>{t['personal.check2']}</li>
         <li>{t['personal.check3']}</li>
       </ul>
-      <div class="actions">
-        <a href="/dashboard" class="btn btn--big">{t['personal.ctaPrimary']}</a>
-        <a href="/app" class="btn btn--secondary btn--big">{t['personal.ctaSecondary']}</a>
-      </div>
+      <StoreBadges ariaLabel="Download Diraco Pay" />
     </div>
     <AppShot screen="home" alt="The Diraco Pay app on the Home screen: balance, quick actions and savings accounts" label={t['personal.shotLabel']} eager />
   </section>
@@ -95,10 +93,6 @@
 </div>
 
 <style>
-  .split-hero .actions {
-    margin-top: 2rem;
-  }
-
   .btn--big {
     min-height: 3.25rem;
     padding: 0.875rem 1.75rem;

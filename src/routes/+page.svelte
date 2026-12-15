@@ -1,6 +1,7 @@
 <script lang="ts">
   import AppScreen from '$lib/components/AppScreen.svelte';
   import Guides from '$lib/components/Guides.svelte';
+  import StoreBadges from '$lib/components/StoreBadges.svelte';
   import type { PageData } from './$types';
 
   export let data: PageData;
@@ -50,10 +51,7 @@
       <h1>{data.t['home.heroTitle']}</h1>
       <p class="lead">{data.t['home.heroLead1']}</p>
       <p class="lead">{data.t['home.heroLead2']}</p>
-      <div class="actions">
-        <a href="/pay" class="btn">{data.t['home.ctaPrimary']}</a>
-        <a href="#how" class="btn btn--secondary">{data.t['home.ctaSecondary']}</a>
-      </div>
+      <StoreBadges ariaLabel="Download Diraco Pay" />
     </div>
 
     <div class="hero-art" aria-hidden="true">
@@ -201,10 +199,6 @@
     margin: 1.25rem 0 0;
     max-width: 26rem;
     color: var(--ad-text);
-  }
-
-  .hero .actions {
-    margin-top: 2rem;
   }
 
   .hero-art {
@@ -654,10 +648,6 @@
   @media (max-width: 640px) {
     .frame {
       border-inline: 0;
-    }
-
-    .hero .actions .btn {
-      width: 100%;
     }
 
     .strip-grid {

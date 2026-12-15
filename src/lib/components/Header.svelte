@@ -14,7 +14,8 @@
 
   $: links = [
     { href: '/personal', label: t['nav.personal'] ?? 'Personal' },
-    { href: '/business', label: t['nav.business'] ?? 'Business' }
+    { href: '/business', label: t['nav.business'] ?? 'Business' },
+    { href: '/authentic', label: t['nav.authentic'] ?? 'Authentic' }
   ];
 
   let switchingLang = false;
@@ -110,7 +111,7 @@
           </div>
         {/if}
       {:else}
-        <a href="/login?redirectTo={encodeURIComponent(path)}" class="user-btn" data-sveltekit-reload aria-label="Log in">
+        <a href="/auth?redirectTo={encodeURIComponent(path)}" class="user-btn" data-sveltekit-reload aria-label="Log in">
           <img src="/icons/user.png" alt="" width="32" height="32" />
         </a>
       {/if}

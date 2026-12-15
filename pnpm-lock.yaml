@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      '@authic/dotcode':
+        specifier: file:./vendor/authic-dotcode
+        version: file:vendor/authic-dotcode
+      '@authic/login-server':
+        specifier: file:./vendor/authic-login-server
+        version: file:vendor/authic-login-server
       '@prysel/sso':
         specifier: file:./vendor/prysel-sso
         version: file:vendor/prysel-sso
@@ -31,7 +37,7 @@ importers:
         version: 1.0.0-beta.23(@solana/kit@8.6.0(typescript@5.9.3))(@solana/sysvars@8.6.0(typescript@5.9.3))(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-events@2.10.3(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)))(bare-url@2.7.0)(sodium-javascript@0.8.0)(typescript@5.9.3)
       '@tetherto/wdk-wallet-tron':
         specifier: 1.0.0-beta.21
-        version: 1.0.0-beta.21(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-events@2.10.3(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)))(bare-url@2.7.0)(sodium-javascript@0.8.0)
+        version: 1.0.0-beta.21(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-events@2.10.3(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)))(bare-url@2.7.0)(debug@4.4.3)(sodium-javascript@0.8.0)
       buffer:
         specifier: ^6.0.3
         version: 6.0.3
@@ -52,7 +58,7 @@ importers:
         version: 0.8.0
       tronweb:
         specifier: 6.5.2
-        version: 6.5.2
+        version: 6.5.2(debug@4.4.3)
     devDependencies:
       '@rollup/plugin-inject':
         specifier: ^5.1.0
@@ -89,6 +95,13 @@ packages:
 
   '@adraffy/ens-normalize@1.11.1':
     resolution: {integrity: sha512-nhCBV3quEgesuf7c7KYfperqSS14T8bYuvJ8PcLJp6znkZpFc0AuW4qBtr8eKVyPPe/8RSr7sglCWPU5eaxwKQ==}
+
+  '@authic/dotcode@file:vendor/authic-dotcode':
+    resolution: {directory: vendor/authic-dotcode, type: directory}
+
+  '@authic/login-server@file:vendor/authic-login-server':
+    resolution: {directory: vendor/authic-login-server, type: directory}
+    engines: {node: '>=18'}
 
   '@bitcoinerlab/btcmessage@4.0.1':
     resolution: {integrity: sha512-wBeKZERl2NRQm6t9WMy7IhVXse9ChxxuBhtlWBeqFo91eNBLKrOUYL7+Tphq65rKD/SsIj1MkemGm6gOpqnx8A==}
@@ -2595,6 +2608,10 @@ snapshots:
 
   '@adraffy/ens-normalize@1.11.1': {}
 
+  '@authic/dotcode@file:vendor/authic-dotcode': {}
+
+  '@authic/login-server@file:vendor/authic-login-server': {}
+
   '@bitcoinerlab/btcmessage@4.0.1':
     dependencies:
       '@noble/hashes': 1.8.2
@@ -3902,7 +3919,7 @@ snapshots:
       - sodium-javascript
       - typescript
 
-  '@tetherto/wdk-wallet-tron@1.0.0-beta.21(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-events@2.10.3(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)))(bare-url@2.7.0)(sodium-javascript@0.8.0)':
+  '@tetherto/wdk-wallet-tron@1.0.0-beta.21(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-events@2.10.3(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)))(bare-url@2.7.0)(debug@4.4.3)(sodium-javascript@0.8.0)':
     dependencies:
       '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
@@ -3913,7 +3930,7 @@ snapshots:
       bare-wdk-runtime: 3.0.2(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)))
       bip39: 3.1.0
       sodium-universal: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.4)(bare-events@2.10.3(bare-abort-controller@1.1.3))(bare-url@2.7.0)(sodium-javascript@0.8.0)
-      tronweb: 6.5.2
+      tronweb: 6.5.2(debug@4.4.3)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -4029,9 +4046,9 @@ snapshots:
 
   asynckit@0.4.0: {}
 
-  axios@1.20.0:
+  axios@1.20.0(debug@4.4.3):
     dependencies:
-      follow-redirects: 1.16.3
+      follow-redirects: 1.16.3(debug@4.4.3)
       form-data: 4.0.7
       https-proxy-agent: 5.0.1
       proxy-from-env: 2.1.0
@@ -4929,7 +4946,9 @@ snapshots:
       locate-path: 5.0.0
       path-exists: 4.0.0
 
-  follow-redirects@1.16.3: {}
+  follow-redirects@1.16.3(debug@4.4.3):
+    optionalDependencies:
+      debug: 4.4.3
 
   form-data@4.0.7:
     dependencies:
@@ -5319,9 +5338,9 @@ snapshots:
 
   totalist@3.0.1: {}
 
-  tronweb@6.5.2:
+  tronweb@6.5.2(debug@4.4.3):
     dependencies:
-      axios: 1.20.0
+      axios: 1.20.0(debug@4.4.3)
       bignumber.js: 9.1.2
       ethereum-cryptography: 2.2.1
       ethers: 6.17.0

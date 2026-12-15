@@ -37,7 +37,16 @@
       <dl>
         <div><dt>Name</dt><dd>{user?.displayName}</dd></div>
         <div><dt>Email</dt><dd>{user?.email}</dd></div>
-        <div><dt>Signed in with</dt><dd>auth.diraco.com</dd></div>
+        <div>
+          <dt>Signed in with</dt>
+          <dd>
+            {#if user?.loginMethod === 'authentic'}
+              AUTHENTIC ({user.authenticChannel === 'app' ? 'App' : 'QR'}{#if user.deviceName} · {user.deviceName}{/if})
+            {:else}
+              auth.diraco.com
+            {/if}
+          </dd>
+        </div>
         <div><dt>Payments</dt><dd>{count}</dd></div>
       </dl>
       <p class="note">Your name, email and password are managed in your DIRACO account. When you pay, your name and email for the receipt are filled in for you.</p>

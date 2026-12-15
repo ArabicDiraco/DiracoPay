@@ -1,3 +1,4 @@
+import { env } from '$env/dynamic/private';
 import { PryselSSO } from '@prysel/sso';
 
 /**
@@ -9,12 +10,12 @@ import { PryselSSO } from '@prysel/sso';
  */
 
 function readEnv(name: string): string {
-  return (process.env[name] || '').trim();
+  return (env[name] || process.env[name] || '').trim();
 }
 
 /** Public address of Diraco Pay, e.g. https://pay.diraco.com. */
 export function siteUrl(): string {
-  return (readEnv('PUBLIC_SITE_URL') || 'http://localhost:3003').replace(/\/+$/, '');
+  return (readEnv('PUBLIC_SITE_URL') || readEnv('APP_URL') || 'http://localhost:3003').replace(/\/+$/, '');
 }
 
 /** The central auth site, e.g. https://auth.diraco.com. */

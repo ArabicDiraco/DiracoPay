@@ -8,9 +8,23 @@ describe('safeRedirectPath', () => {
   });
 
   it('refuses other sites and the sign-in pages themselves', () => {
-    for (const bad of ['https://evil.com', '//evil.com', '/\\evil.com', '/login', '/auth/callback', '', null]) {
+    for (const bad of [
+      'https://evil.com',
+      '//evil.com',
+      '/\\evil.com',
+      '/login',
+      '/auth',
+      '/auth?redirectTo=/',
+      '/auth/callback',
+      '/authentic/return',
+      '/authentic/start',
+      '/authentic/status',
+      '',
+      null
+    ]) {
       expect(safeRedirectPath(bad)).toBe('/');
     }
+    expect(safeRedirectPath('/authentic')).toBe('/authentic');
   });
 });
 
@@ -27,6 +41,12 @@ describe('sign-in round trip', () => {
 describe('toPayUser', () => {
   it('uses the name, or falls back to the email name', () => {
     expect(toPayUser({ id: '1', email: 'sara@example.com', name: 'Sara' }).displayName).toBe('Sara');
-    expect(toPayUser({ id: '1', email: 'sara@example.com' })).toEqual({ id: '1', email: 'sara@example.com', displayName: 'sara', avatarUrl: null });
+    expect(toPayUser({ id: '1', email: 'sara@example.com' })).toEqual({
+      id: '1',
+      email: 'sara@example.com',
+      displayName: 'sara',
+      avatarUrl: null,
+      loginMethod: 'central'
+    });
   });
 });

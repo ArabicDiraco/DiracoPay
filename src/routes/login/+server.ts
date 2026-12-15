@@ -1,9 +1,12 @@
-import { redirect } from '@sveltejs/kit';
-import type { RequestHandler } from './$types';
+import { redirect, type RequestHandler } from '@sveltejs/kit';
 import { safeRedirectPath } from '$lib/server/authFlow';
 
-/** Sign-in lives at the central DIRACO auth platform; this address forwards there. */
+/** Keeps legacy /login links working by forwarding to /auth. */
 export const GET: RequestHandler = async ({ url }) => {
-  const redirectTo = safeRedirectPath(url.searchParams.get('redirectTo'));
-  throw redirect(303, `/auth/login?redirectTo=${encodeURIComponent(redirectTo)}`);
+  const target = url.searchParams.get('redirectTo') ?? url.searchParams.get('returnTo');
+  if (target) {
+    const safe = safeRedirectPath(target, '/dashboard');
+    throw redirect(303, `/auth?redirectTo=${encodeURIComponent(safe)}`);
+  }
+  throw redirect(303, '/auth');
 };

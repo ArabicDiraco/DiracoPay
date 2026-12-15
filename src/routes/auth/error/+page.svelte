@@ -20,7 +20,7 @@
 <section class="section">
   <div class="container narrow">
     <div class="actions">
-      <a class="btn" href="/login" data-sveltekit-reload>Try again</a>
+      <a class="btn" href="/auth" data-sveltekit-reload>Try again</a>
       <a class="btn btn--secondary" href="/">Go to Diraco Pay</a>
     </div>
   </div>

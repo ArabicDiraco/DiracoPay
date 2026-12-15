@@ -1,26 +1,38 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
+import type { VerifiedLogin } from '@authic/login-server';
 import { PryselSSOError, type PryselUser } from '@prysel/sso';
 import { centralAuth, isCentralAuthConfigured, secureCookies } from './centralAuth';
-import { isTooStale, needsRevalidation, toPayUser, type PayUser } from './authFlow';
+import { isTooStale, needsRevalidation, toAuthenticPayUser, toPayUser, type PayUser } from './authFlow';
 
 /**
- * Diraco Pay's session after sign-in at the central auth platform. This site keeps no
- * user database: the session is an encrypted, HttpOnly cookie holding the central user id, the
- * profile the auth platform returned and when it was last checked. No password, no tokens.
+ * Diraco Pay's encrypted HttpOnly session cookie.
+ * Supports both "Log in with AUTHENTIC" (primary, verified ECDSA P-256 device approval)
+ * and legacy central auth (@prysel/sso). No passwords or OAuth secrets are stored here.
  */
 
 export const SESSION_COOKIE = 'diraco_pay_session';
 const SESSION_DAYS = 30;
 
-interface SessionData {
+interface CentralSessionData {
+  provider?: 'central';
   user: PryselUser;
   validatedAt: string;
   expiresAt: string;
 }
 
+interface AuthenticSessionData {
+  provider: 'authentic';
+  sessionId: string;
+  authentic: VerifiedLogin;
+  expiresAt: string;
+}
+
+type SessionData = CentralSessionData | AuthenticSessionData;
+
 function key(): Buffer | null {
-  const secret = (process.env.SESSION_SECRET || '').trim();
+  const secret = (env.SESSION_SECRET || process.env.SESSION_SECRET || '').trim();
   return secret.length >= 32 ? createHash('sha256').update(secret).digest() : null;
 }
 
@@ -45,8 +57,13 @@ function unseal(value: string): SessionData | null {
     const decipher = createDecipheriv('aes-256-gcm', k, raw.subarray(0, 12));
     decipher.setAuthTag(raw.subarray(12, 28));
     const json = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
-    const data = JSON.parse(json) as SessionData;
-    return data?.user?.id ? data : null;
+    const data = JSON.parse(json) as Partial<SessionData>;
+    if (data?.provider === 'authentic') {
+      const a = (data as AuthenticSessionData).authentic;
+      return a?.subject ? (data as AuthenticSessionData) : null;
+    }
+    const c = data as CentralSessionData;
+    return c?.user?.id ? c : null;
   } catch {
     return null;
   }
@@ -61,9 +78,26 @@ function write(cookies: Cookies, data: SessionData) {
   cookies.set(SESSION_COOKIE, seal(data), cookieOptions(maxAge));
 }
 
+export function startAuthenticSession(cookies: Cookies, verified: VerifiedLogin) {
+  const now = Date.now();
+  write(cookies, {
+    provider: 'authentic',
+    sessionId: randomBytes(24).toString('base64url'),
+    authentic: {
+      subject: verified.subject,
+      email: verified.email ?? null,
+      channel: verified.channel,
+      deviceName: verified.deviceName,
+      approvedAt: verified.approvedAt
+    },
+    expiresAt: new Date(now + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  });
+}
+
 export function startSession(cookies: Cookies, user: PryselUser) {
   const now = Date.now();
   write(cookies, {
+    provider: 'central',
     user,
     validatedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString()
@@ -75,9 +109,9 @@ export function endSession(cookies: Cookies) {
 }
 
 /**
- * The signed-in user, or null. Every few minutes the central account is checked again: profile
- * changes are picked up, and the session ends when the account was disabled or access revoked.
- * While the auth platform cannot be reached, the last known profile is used for up to a day.
+ * The signed-in user, or null.
+ * - AUTHENTIC sessions carry the verified pairwise subject, channel ("qr" | "app"), and device name.
+ * - Legacy central auth sessions are periodically revalidated against auth.diraco.com.
  */
 export async function getSessionUser(cookies: Cookies): Promise<PayUser | null> {
   const value = cookies.get(SESSION_COOKIE);
@@ -86,6 +120,10 @@ export async function getSessionUser(cookies: Cookies): Promise<PayUser | null> 
   if (!data || Date.parse(data.expiresAt) <= Date.now()) {
     endSession(cookies);
     return null;
+  }
+
+  if (data.provider === 'authentic') {
+    return toAuthenticPayUser(data.authentic);
   }
 
   if (needsRevalidation(data.validatedAt) && isCentralAuthConfigured()) {

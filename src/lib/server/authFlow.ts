@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import type { VerifiedLogin } from '@authic/login-server';
 import type { PryselUser } from '@prysel/sso';
 
 /** How long a signed-in user is trusted before the central account is checked again. */
@@ -24,7 +25,18 @@ export function safeRedirectPath(value: string | null | undefined, fallback = '/
   if (!value || typeof value !== 'string') return fallback;
   if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return fallback;
   if (/[\u0000-\u001f]/.test(value)) return fallback;
-  if (value === '/login' || value.startsWith('/login?') || value.startsWith('/auth/')) return fallback;
+  if (
+    value === '/login' ||
+    value.startsWith('/login?') ||
+    value === '/auth' ||
+    value.startsWith('/auth?') ||
+    value.startsWith('/auth/') ||
+    value.startsWith('/authentic/start') ||
+    value.startsWith('/authentic/status') ||
+    value.startsWith('/authentic/return')
+  ) {
+    return fallback;
+  }
   return value;
 }
 
@@ -68,17 +80,40 @@ export function needsRevalidation(validatedAtIso: string, now = Date.now()): boo
   return Number.isNaN(validatedAt) || now - validatedAt >= REVALIDATE_AFTER_MS;
 }
 
-/** The signed-in payer as Diraco Pay sees it, built only from what auth.diraco.com returned. */
+/** The signed-in payer as Diraco Pay sees it (via AUTHENTIC or legacy central auth). */
 export interface PayUser {
   id: string;
   email: string;
   displayName: string;
   avatarUrl: string | null;
+  loginMethod?: 'authentic' | 'central';
+  authenticChannel?: 'qr' | 'app';
+  deviceName?: string;
 }
 
 export function toPayUser(user: PryselUser): PayUser {
   const username = user.username || user.nickname || user.email.split('@')[0] || user.id;
-  return { id: user.id, email: user.email, displayName: user.name || username, avatarUrl: user.picture || null };
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.name || username,
+    avatarUrl: user.picture || null,
+    loginMethod: 'central'
+  };
+}
+
+export function toAuthenticPayUser(verified: VerifiedLogin): PayUser {
+  const email = (verified.email || '').trim();
+  const displayName = email ? email.split('@')[0] || email : 'DIRACO Member';
+  return {
+    id: verified.subject,
+    email,
+    displayName,
+    avatarUrl: null,
+    loginMethod: 'authentic',
+    authenticChannel: verified.channel,
+    deviceName: verified.deviceName
+  };
 }
 
 export type AuthErrorReason = 'unavailable' | 'expired' | 'failed' | 'blocked';

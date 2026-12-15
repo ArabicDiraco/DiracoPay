@@ -12,6 +12,7 @@
     <nav aria-label="Footer">
       <a href="/personal">{t['nav.personal'] ?? 'Personal'}</a>
       <a href="/business">{t['nav.business'] ?? 'Business'}</a>
+      <a href="/authentic">{t['nav.authentic'] ?? 'Authentic'}</a>
       <a href="/payments">{t['footer.myPayments'] ?? 'My payments'}</a>
       <a href="/blog">{t['footer.blog'] ?? 'Blog'}</a>
       <a href="/help">{t['footer.help'] ?? 'Help'}</a>
