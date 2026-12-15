@@ -3,7 +3,7 @@ import { env } from '$env/dynamic/private';
 import type { Cookies } from '@sveltejs/kit';
 import type { PayUser } from '$lib/server/authFlow';
 import { backend } from '$lib/server/store';
-import type { BankAccount, BankActivity, BankCard, BankCustomer, BankMembership, BankOverview, BankReceive, BankTransfer, BankQuote, BankBeneficiary, BankPage, BankStatement,
+import type { BillingInvoice, BillingOverview, BillingPlan, BillingQuote, BankAccount, BankActivity, BankCard, BankCustomer, BankMembership, BankOverview, BankReceive, BankTransfer, BankQuote, BankBeneficiary, BankPage, BankStatement,
   BankMember, BankPaymentLink, BankSales, BankLinkPayment, PublicLink, LinkReceipt } from '$lib/bank';
 
 /**
@@ -84,15 +84,15 @@ async function call<T>(user: PayUser, path: string, init: RequestInit = {}, retr
 }
 
 /** A call whose answer is a file (text) rather than JSON, such as a CSV statement. */
-async function callText(user: PayUser, path: string, retried = false, prefix = '/api/v1/banking'): Promise<string> {
+async function callText(user: PayUser, path: string, retried = false, prefix = '/api/v1/banking', accept = 'text/csv'): Promise<string> {
   const t = await token(user, retried);
   let res: Response;
   try {
-    res = await fetch(apiUrl() + prefix + path, { headers: { accept: 'text/csv', authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(apiUrl() + prefix + path, { headers: { accept, authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     throw new BankError(503, 'Diraco Pay can’t be reached right now. Please try again in a moment.');
   }
-  if (res.status === 401 && !retried) return callText(user, path, true, prefix);
+  if (res.status === 401 && !retried) return callText(user, path, true, prefix, accept);
   if (!res.ok) await answer<never>(res);
   return res.text();
 }
@@ -195,6 +195,16 @@ export const bank = {
     call<BankPage<BankLinkPayment>>(u, `/customers/${ref(r)}/sales/payments?page=${page}&pageSize=25${linkId ? `&linkId=${ref(linkId)}` : ''}`),
   refundSale: (u: PayUser, r: string, id: string, reason?: string) =>
     call<BankLinkPayment>(u, `/customers/${ref(r)}/sales/payments/${ref(id)}/refund`, post({ reason })),
+  billing: (u: PayUser, r: string) => call<BillingOverview>(u, `/customers/${ref(r)}/billing`),
+  billingPlans: (u: PayUser, r: string) => call<BillingPlan[]>(u, `/customers/${ref(r)}/billing/plans`),
+  billingQuote: (u: PayUser, r: string, plan: string) => call<BillingQuote>(u, `/customers/${ref(r)}/billing/quote?plan=${ref(plan)}`),
+  /** A first plan, or (change) a switch from the next billing date; the payer agreed to the terms and automatic collection. */
+  choosePlan: (u: PayUser, r: string, planKey: string, pricingVersion: number, change: boolean) =>
+    call<BillingOverview>(u, `/customers/${ref(r)}/billing/subscription${change ? '/change' : ''}`,
+      post({ planKey, pricingVersion, acceptTerms: true, acceptAutomaticCollection: true })),
+  cancelPlanChange: (u: PayUser, r: string) => call<BillingOverview>(u, `/customers/${ref(r)}/billing/subscription/change`, { method: 'DELETE' }),
+  payInvoice: (u: PayUser, r: string, id: string) => call<BillingInvoice>(u, `/customers/${ref(r)}/billing/invoices/${ref(id)}/pay`, post({})),
+  invoiceDocument: (u: PayUser, r: string, id: string) => callText(u, `/customers/${ref(r)}/billing/invoices/${ref(id)}/document`, false, '/api/v1/banking', 'text/html'),
   testCardPayment: (u: PayUser, r: string, id: string, amount: string, merchant: string) =>
     call<{ status: string; declineReason: string | null; amount: string; currency: string }>(u, `/customers/${ref(r)}/cards/${ref(id)}/simulate-payment`,
       post({ amount, merchant, idempotencyKey: randomUUID() }))

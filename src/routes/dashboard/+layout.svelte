@@ -24,6 +24,7 @@
     { href: '/dashboard/card', label: 'Card', icon: 'M3 6h18v12H3zM3 10h18M7 15h4' },
     { href: '/dashboard/wallet', label: 'Wallet', icon: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M16 13h2' },
     { href: '/dashboard/receipts', label: 'Invoices', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' },
+    { href: '/dashboard/plan', label: 'Plan & fees', icon: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5' },
     { href: '/dashboard/profile', label: 'Profile', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' }
   ];
   const businessMenu = [
@@ -34,6 +35,7 @@
     { href: '/dashboard/accounts', label: 'Accounts', icon: 'M3 7h18v12H3zM3 11h18M7 15h3' },
     { href: '/dashboard/send', label: 'Payouts', icon: 'M5 12h14M13 6l6 6-6 6' },
     { href: '/dashboard/card', label: 'Cards', icon: 'M3 6h18v12H3zM3 10h18M7 15h4' },
+    { href: '/dashboard/plan', label: 'Plan & fees', icon: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5' },
     { href: '/dashboard/team', label: 'Team', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6' },
     { href: '/dashboard/activity', label: 'Activity', icon: 'M3 12h4l3-8 4 16 3-8h4' }
   ];
