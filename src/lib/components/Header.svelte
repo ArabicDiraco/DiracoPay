@@ -66,6 +66,16 @@
       <img src="/brand/arabic-diraco-logo.svg" alt="Arabic Diraco" width="1218" height="320" />
     </a>
     <div class="search"><SmartSearch /></div>
+    {#if languages.length > 1}
+      <!-- phones: the language switch sits beside the search, so the top row keeps room for the logo -->
+      <div class="lang-switch lang-switch--phone" role="group" aria-label="Language">
+        {#each languages as item (item.code)}
+          <button type="button" class="lang-btn" class:active={lang.code === item.code} disabled={switchingLang} on:click={() => switchLanguage(item.code)}>
+            {item.code === 'en' ? 'EN' : item.nativeName}
+          </button>
+        {/each}
+      </div>
+    {/if}
     <nav class="nav" aria-label="Main menu">
       {#each links as item}
         {@const active = isActive(item.href, path)}
@@ -74,7 +84,7 @@
     </nav>
     <div class="user">
       {#if languages.length > 1}
-        <div class="lang-switch" role="group" aria-label="Language">
+        <div class="lang-switch lang-switch--bar" role="group" aria-label="Language">
           {#each languages as item (item.code)}
             <button
               type="button"
@@ -187,6 +197,10 @@
     display: flex;
     align-items: center;
     gap: 0.625rem;
+  }
+
+  .lang-switch.lang-switch--phone {
+    display: none;
   }
 
   .get-app {
@@ -340,6 +354,26 @@
 
     .get-app {
       display: inline-flex;
+    }
+
+    /* search and language switch share the second row */
+    .topbar-inner {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+    }
+
+    .brand {
+      grid-column: 1 / -1;
+    }
+
+    .lang-switch.lang-switch--bar {
+      display: none;
+    }
+
+    .lang-switch.lang-switch--phone {
+      display: inline-flex;
+      order: 4;
     }
   }
 

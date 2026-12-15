@@ -3,6 +3,8 @@ import type { Actions, PageServerLoad } from './$types';
 import { bank, BankError, currentCustomer } from '$lib/server/bank';
 import type { BankBeneficiary } from '$lib/bank';
 import type { PayUser } from '$lib/server/authFlow';
+import { AuthenticError } from '$lib/server/authenticAuth';
+import { needsPaymentApproval, startPaymentApproval, takeApprovedPayment, type ApprovalAction } from '$lib/server/paymentApproval';
 
 export const load: PageServerLoad = async ({ parent, locals }) => {
   const { overview } = await parent();
@@ -32,6 +34,51 @@ async function run<T>(user: PayUser | null, cookies: Cookies, tab: string, value
   }
 }
 
+/**
+ * Large bank transfers and every crypto withdrawal are approved in AUTHENTIC first. The first submit
+ * returns the approval to show; after the approval, the page submits again with approval=1 and the
+ * transfer runs with the stored details (not the resubmitted ones), once.
+ */
+async function withApproval<T>(
+  ctx: { request: Request; cookies: Cookies; user: PayUser; ref: string; getClientAddress: () => string },
+  action: ApprovalAction,
+  f: FormData,
+  values: Record<string, string>,
+  describe: () => Promise<{ currency: string; recipient: string } | null>,
+  execute: (values: Record<string, string>) => Promise<T>
+) {
+  if (f.get('approval') === '1') {
+    const approved = takeApprovedPayment(ctx.cookies, ctx.user, action);
+    if (!approved) return fail(409, { tab: action, message: 'This approval has expired or was already used. Try again.', fields: {} as Record<string, string>, values });
+    return execute(approved.values);
+  }
+  if (!needsPaymentApproval(action, values.amount)) return execute(values);
+  const details = await describe();
+  if (!details) return fail(400, { tab: action, message: 'Choose the account and recipient.', fields: {} as Record<string, string>, values });
+  let ip = '';
+  try { ip = ctx.getClientAddress(); } catch { /* not available */ }
+  try {
+    const approval = await startPaymentApproval({
+      cookies: ctx.cookies,
+      user: ctx.user,
+      action,
+      transaction: { amount: values.amount, currency: details.currency, recipient: details.recipient },
+      values,
+      requester: { ip, userAgent: (ctx.request.headers.get('user-agent') || '').slice(0, 200) }
+    });
+    return { tab: action, approval, values };
+  } catch (e) {
+    const code = e instanceof AuthenticError ? e.code || `http_${e.status}` : 'upstream_error';
+    console.error('[send] payment approval could not start:', code);
+    return fail(503, { tab: action, message: 'AUTHENTIC approval is unavailable right now. Try again in a moment.', fields: {} as Record<string, string>, values });
+  }
+}
+
+const maskIban = (iban: string | null | undefined) => {
+  const s = (iban || '').replace(/\s/g, '');
+  return s.length > 8 ? `${s.slice(0, 4)}…${s.slice(-4)}` : s;
+};
+
 export const actions: Actions = {
   /** To another Diraco account, in the same currency. */
   diraco: async ({ request, locals, cookies }) => {
@@ -44,13 +91,22 @@ export const actions: Actions = {
   },
 
   /** To a bank account outside Diraco, through a saved beneficiary. */
-  bank: async ({ request, locals, cookies }) => {
+  bank: async ({ request, locals, cookies, getClientAddress }) => {
     const f = await request.formData();
     const values = { from: text(f, 'from'), beneficiary: text(f, 'beneficiary'), amount: amountOf(f), description: text(f, 'description') };
-    return run(locals.user, cookies, 'bank', values, async (ref, u) => ({
-      tab: 'bank',
-      transfer: await bank.transfer(u, ref, { type: 'external', fromAccountId: values.from, beneficiaryId: values.beneficiary, amount: values.amount, description: values.description || undefined }, text(f, 'key'))
-    }));
+    return run(locals.user, cookies, 'bank', values, async (ref, u) =>
+      withApproval({ request, cookies, user: u, ref, getClientAddress }, 'bank', f, values,
+        async () => {
+          const [accounts, beneficiaries] = await Promise.all([bank.accounts(u, ref), bank.beneficiaries(u, ref)]);
+          const from = accounts.find((a) => a.id === values.from);
+          const b = beneficiaries.find((x) => x.id === values.beneficiary);
+          return from && b ? { currency: from.currency, recipient: `${b.name} ${maskIban(b.iban ?? b.accountNumber)}`.trim() } : null;
+        },
+        async (v) => ({
+          tab: 'bank',
+          transfer: await bank.transfer(u, ref, { type: 'external', fromAccountId: v.from, beneficiaryId: v.beneficiary, amount: v.amount, description: v.description || undefined }, text(f, 'key'))
+        }))
+    );
   },
 
   /** Saves a bank beneficiary (IBAN). */
@@ -64,13 +120,20 @@ export const actions: Actions = {
   },
 
   /** Crypto to an outside wallet address. */
-  crypto: async ({ request, locals, cookies }) => {
+  crypto: async ({ request, locals, cookies, getClientAddress }) => {
     const f = await request.formData();
     const values = { from: text(f, 'from'), address: text(f, 'address'), network: text(f, 'network'), amount: amountOf(f) };
-    return run(locals.user, cookies, 'crypto', values, async (ref, u) => ({
-      tab: 'crypto',
-      transfer: await bank.transfer(u, ref, { type: 'crypto', fromAccountId: values.from, toAddress: values.address, network: values.network || undefined, amount: values.amount }, text(f, 'key'))
-    }));
+    return run(locals.user, cookies, 'crypto', values, async (ref, u) =>
+      withApproval({ request, cookies, user: u, ref, getClientAddress }, 'crypto', f, values,
+        async () => {
+          const from = (await bank.accounts(u, ref)).find((a) => a.id === values.from);
+          return from && values.address ? { currency: from.currency, recipient: `${values.address}${values.network ? ` (${values.network})` : ''}` } : null;
+        },
+        async (v) => ({
+          tab: 'crypto',
+          transfer: await bank.transfer(u, ref, { type: 'crypto', fromAccountId: v.from, toAddress: v.address, network: v.network || undefined, amount: v.amount }, text(f, 'key'))
+        }))
+    );
   },
 
   /** Exchange, step 1: a price that holds for a short time. */

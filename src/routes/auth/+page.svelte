@@ -105,6 +105,17 @@
         </p>
       {:else}
         <div class="authentic-slot" bind:this={mountEl}></div>
+        <ol class="steps">
+          {#if isAr}
+            <li>افتح تطبيق AUTHENTIC على هاتفك.</li>
+            <li>امسح رمز AUTHENTIC الدائري، أو اضغط الزر على هاتفك.</li>
+            <li>وافق على تسجيل الدخول بوجهك أو ببصمتك.</li>
+          {:else}
+            <li>Open the AUTHENTIC app on your phone.</li>
+            <li>Scan the round AUTHENTIC code, or tap the button on your phone.</li>
+            <li>Approve the sign-in with your face or fingerprint.</li>
+          {/if}
+        </ol>
       {/if}
     {:else}
       <div class="notice">
@@ -141,6 +152,16 @@
 </section>
 
 <style>
+  .steps {
+    margin: 1.5rem auto 0;
+    max-width: 22rem;
+    padding-inline-start: 1.25rem;
+    text-align: start;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--ad-muted);
+  }
+
   .login-wrap {
     min-height: calc(100vh - 10rem);
     display: grid;

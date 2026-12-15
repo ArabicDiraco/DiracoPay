@@ -7,7 +7,8 @@ import {
   consumePendingLogin,
   deletePendingLogin,
   getPendingLogin,
-  isAuthenticConfigured
+  isAuthenticConfigured,
+  verifyLoginApproval
 } from '$lib/server/authenticAuth';
 import { startAuthenticSession } from '$lib/server/session';
 
@@ -47,8 +48,8 @@ export const GET: RequestHandler = async ({ cookies }) => {
       return json({ status: state.status }, { status: 200, headers: HEADERS });
     }
 
-    // Cryptographically verify approval (id, clientId, decision=approve, transaction=none, P-256 signature).
-    const verified = client.verifyApproval(state, { id: pending.id });
+    // Cryptographically verify approval (id, clientId, decision=approve, transaction=none, code, P-256 signature).
+    const verified = verifyLoginApproval(client, state, pending);
 
     // Consume pending request once so it cannot be replayed, then rotate/issue session cookie.
     const consumed = consumePendingLogin(nonce);

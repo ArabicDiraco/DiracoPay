@@ -75,7 +75,8 @@ export const POST: RequestHandler = async ({ request, cookies, url, getClientAdd
       id: created.id,
       channel,
       returnTo,
-      expiresAt: created.expiresAt
+      expiresAt: created.expiresAt,
+      code: created.code
     });
     setPendingCookie(cookies, nonce);
 

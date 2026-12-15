@@ -27,6 +27,31 @@ Then deploy Diraco Diro from its own repository (see its README) with the same `
 
 The API applies its migrations in order at start (`CmsSchemaMigrations` records each one). The integrations add `20261212_01_banking_integrations`: provider and refund columns on link payments, and the tables `BankLedgerExports` and `BankProviderEvents`. It is safe on an existing database; it was run on one with data.
 
+### Why adapter-node, and not Netlify
+
+The Pay site runs as **one Node process** (`node build`, adapter-node) behind a TLS proxy, on any host that runs a
+container or a Node service (a VPS, Fly.io, Render, Railway, or the same host as the API). Netlify Functions do not
+fit: pending AUTHENTIC sign-ins and payment approvals, and the sign-in rate limits, are kept in the process's memory,
+so every request must reach the same process. Run one instance (or sticky sessions) until that state moves to a
+shared store.
+
+### Log in with AUTHENTIC and payment approvals
+
+Set on the Pay site (values from the owner, never in the repository):
+
+| Variable | What |
+|---|---|
+| `PUBLIC_SITE_URL` | `https://pay.diraco.com` |
+| `SESSION_SECRET` | 32+ random characters |
+| `AUTHENTIC_BASE` | `https://api.authic.org` |
+| `AUTHENTIC_CLIENT_ID` | `diraco-pay` |
+| `AUTHENTIC_CLIENT_SECRET` | the Diraco Pay secret; its SHA-256 is registered on the AUTHENTIC API |
+| `AUTHENTIC_PAYMENT_THRESHOLD` | optional, default 1000 |
+
+On the AUTHENTIC API, client `diraco-pay` needs the return URLs `https://pay.diraco.com/authentic/return` and
+`diro://authentic/return` (see `docs/LOGIN_WITH_AUTHENTIC.md` in ArabicDiraco/authenticatie). Without the three
+AUTHENTIC/SESSION values, `/auth` says AUTHENTIC is not configured and payments need no approval.
+
 ## 2. Formance Ledger (optional)
 
 ```bash

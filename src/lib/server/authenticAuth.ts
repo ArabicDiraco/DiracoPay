@@ -37,6 +37,8 @@ export interface PendingAuthenticLogin {
   channel: Channel;
   returnTo: string;
   expiresAt: number;
+  /** The 6-character code shown on the page; the signed approval must carry the same one. */
+  code?: string;
 }
 
 const pendingStore = new Map<string, PendingAuthenticLogin>();
@@ -98,6 +100,7 @@ export function createPendingLogin(input: {
   channel: Channel;
   returnTo?: string | null;
   expiresAt: string;
+  code?: string;
 }): string {
   prunePending();
   const nonce = randomBytes(24).toString('base64url');
@@ -106,7 +109,8 @@ export function createPendingLogin(input: {
     id: input.id,
     channel: input.channel,
     returnTo: safeRedirectPath(input.returnTo, '/dashboard'),
-    expiresAt: Number.isNaN(parsedExpiry) ? Date.now() + 120_000 : parsedExpiry
+    expiresAt: Number.isNaN(parsedExpiry) ? Date.now() + 120_000 : parsedExpiry,
+    code: input.code
   });
   return nonce;
 }
@@ -184,6 +188,24 @@ export async function createPaymentApproval(
     requester,
     transaction
   });
+}
+
+/** The value of one line ("code=K7Q4M2") of the signed approval text. */
+export function signedLine(state: LoginRequestState, name: string): string | undefined {
+  const line = (state.result?.signedPayload ?? '').split('\n').find((l) => l.startsWith(`${name}=`));
+  return line?.slice(name.length + 1);
+}
+
+/**
+ * Verifies a login approval for a pending login: everything verifyApproval() checks (request id, client,
+ * decision, no transaction, device signature) plus the code the page showed.
+ */
+export function verifyLoginApproval(client: AuthenticLogin, state: LoginRequestState, pending: PendingAuthenticLogin): VerifiedLogin {
+  const verified = client.verifyApproval(state, { id: pending.id });
+  if (pending.code && signedLine(state, 'code') !== pending.code) {
+    throw new AuthenticError(400, 'code_mismatch', 'Approved a different code');
+  }
+  return verified;
 }
 
 /** Verifies a payment approval with exact transaction matching before executing any transfer. */

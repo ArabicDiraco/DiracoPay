@@ -25,6 +25,7 @@
     '.authentic-qr{width:240px;height:240px;margin:4px auto 12px;display:block;image-rendering:auto}' +
     '.authentic-code{font-size:26px;font-weight:700;letter-spacing:2px;color:#112E40;font-variant-numeric:tabular-nums;margin:6px 0}' +
     '.authentic-s{font-size:13px;color:#858B95;line-height:1.45}.authentic-ok{color:#00794F}.authentic-err{color:#D92D4A}' +
+    '.authentic-cancel{margin-top:12px;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:#1E4FA0;cursor:pointer}' +
     '.authentic-title{font-size:16px;font-weight:600;margin:0 0 6px}';
 
   function injectCss() {
@@ -63,9 +64,9 @@
     var o = Object.assign({ label: 'Log in with AUTHENTIC', pollMs: 1500, channel: isPhone() ? 'app' : 'qr' }, options || {});
     injectCss();
     root.classList.add('authentic');
-    var timer = null, tick = null, stopped = false;
+    var timer = null, tick = null, stopped = false, run = 0;
 
-    function clear() { clearTimeout(timer); clearInterval(tick); root.textContent = ''; }
+    function clear() { run++; clearTimeout(timer); clearInterval(tick); root.textContent = ''; }
 
     function button(label, cls, onClick) {
       var b = el('button', 'authentic-btn' + (cls ? ' ' + cls : ''));
@@ -143,14 +144,20 @@
       }
       countdown();
       tick = setInterval(countdown, 1000);
+      var cancel = el('button', 'authentic-cancel', 'Cancel');
+      cancel.type = 'button';
+      cancel.addEventListener('click', idle);
+      root.appendChild(cancel);
       poll();
     }
 
     function poll() {
       if (stopped) return;
+      var mine = run;
       fetch(o.statusUrl, { credentials: 'same-origin', headers: { accept: 'application/json' } })
         .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
         .then(function (s) {
+          if (mine !== run) return; // cancelled or restarted meanwhile
           if (s.status === 'approved') {
             message('You’re logged in', s.channel === 'app' ? 'Approved in the AUTHENTIC app.' : 'Approved by scanning with AUTHENTIC.', 'authentic-ok');
             if (o.onApproved) o.onApproved(s);
@@ -167,7 +174,7 @@
             timer = setTimeout(poll, o.pollMs);
           }
         })
-        .catch(function () { timer = setTimeout(poll, o.pollMs * 2); });
+        .catch(function () { if (mine === run) timer = setTimeout(poll, o.pollMs * 2); });
     }
 
     // resume: true on your return page (mobile web, after AUTHENTIC sends the user back).

@@ -6,12 +6,14 @@
   import Coin from '$lib/components/bank/Coin.svelte';
   import SandboxNote from '$lib/components/bank/SandboxNote.svelte';
   import BankGate from '$lib/components/bank/BankGate.svelte';
+  import PaymentApproval from '$lib/components/bank/PaymentApproval.svelte';
 
   /** Send money: to a Diraco account, to a bank (IBAN), crypto to a wallet address, or exchange between own accounts. */
   export let data: PageData;
   export let form: {
     tab?: string; message?: string; fields?: Record<string, string>; values?: Record<string, string>;
     transfer?: BankTransfer; quote?: BankQuote; saved?: string; savedId?: string;
+    approval?: { svg: string; displayCode: string; appLink: string; expiresAt: string; line: string };
   } | null;
 
   const TABS = [
@@ -77,6 +79,10 @@
     };
   }
 
+  // After the AUTHENTIC approval: submit the same action once more with approval=1; the server uses the stored details.
+  let approvedForm: HTMLFormElement;
+  $: approval = form?.approval && (form.tab === 'bank' || form.tab === 'crypto') ? form.approval : null;
+
   function again() {
     form = null;
     key = newKey();
@@ -133,6 +139,15 @@
         {/each}
       </div>
 
+      {#if approval}
+      <section class="bk-panel approval-panel">
+        <PaymentApproval {approval} on:approved={() => approvedForm.requestSubmit()} on:cancel={again} />
+        <form bind:this={approvedForm} method="POST" action="?/{form?.tab}" use:enhance={submit} hidden>
+          <input type="hidden" name="approval" value="1" />
+          <input type="hidden" name="key" value={key} />
+        </form>
+      </section>
+      {:else}
       <section class="bk-grid2">
         <div class="bk-panel">
           {#if form?.message && !form.saved}<p class="alert alert--error" role="alert">{form.message}</p>{/if}
@@ -326,15 +341,16 @@
           {#if tab === 'diraco'}
             <p>Payments between Diraco accounts arrive straight away. Both accounts must be in the same currency; use Exchange first if they aren’t.</p>
           {:else if tab === 'bank'}
-            <p>Bank payments go out by IBAN in AED, EUR, USD or GBP. New beneficiaries are screened before the first payment.</p>
+            <p>Bank payments go out by IBAN in AED, EUR, USD or GBP. New beneficiaries are screened before the first payment. Large payments are approved in the AUTHENTIC app first.</p>
           {:else if tab === 'crypto'}
-            <p>USDC goes out on Ethereum or Solana, BTC on Bitcoin and ETH on Ethereum. A network fee is added to the amount.</p>
+            <p>USDC goes out on Ethereum or Solana, BTC on Bitcoin and ETH on Ethereum. A network fee is added to the amount. Every crypto withdrawal is approved in the AUTHENTIC app first.</p>
           {:else}
             <p>Exchange between your money accounts and crypto wallets. You see the price before you confirm, and it holds for a short time.</p>
           {/if}
           <SandboxNote />
         </aside>
       </section>
+      {/if}
     {/if}
   {:else}
     <BankGate />
@@ -342,6 +358,11 @@
 </div>
 
 <style>
+  .approval-panel {
+    max-width: 30rem;
+    margin: 0 auto;
+  }
+
   .tabs { justify-self: start; max-width: 100%; }
   .stack { display: grid; gap: 0.25rem; }
   .row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
