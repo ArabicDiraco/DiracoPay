@@ -235,41 +235,10 @@
             {/if}
 
           {:else if tab === 'crypto'}
-            {#if wallets.length}
-              <form method="POST" action="?/crypto" use:enhance={submit} class="stack">
-                <input type="hidden" name="key" value={key} />
-                <div class="field">
-                  <label for="cfrom">From wallet</label>
-                  <select id="cfrom" name="from" class="input" bind:value={from}>
-                    {#each wallets as a}<option value={a.id}>{ASSET_NAMES[a.currency]} · {amountText(a.balance.available, a.currency)} {a.currency}</option>{/each}
-                  </select>
-                </div>
-                {#if nets.length > 1}
-                  <div class="field">
-                    <span class="lbl">Network</span>
-                    <div class="bk-seg nets" role="group" aria-label="Network">
-                      {#each nets as n}<button type="button" class:on={network === n} aria-pressed={network === n} on:click={() => (network = n)}>{NETWORK_NAMES[n]}</button>{/each}
-                    </div>
-                  </div>
-                {/if}
-                <input type="hidden" name="network" value={network} />
-                <div class="field">
-                  <label for="address">Wallet address on {NETWORK_NAMES[network] ?? ''}</label>
-                  <input id="address" name="address" class="input mono" required autocomplete="off" spellcheck="false" placeholder={network === 'bitcoin' ? 'bc1…' : network === 'solana' ? 'Solana address' : '0x…'} value={v.address ?? ''} aria-invalid={!!fe.toAddress} />
-                  {#if fe.toAddress}<p class="err">{fe.toAddress}</p>{/if}
-                  {#if fe.network}<p class="err">{fe.network}</p>{/if}
-                </div>
-                <div class="field">
-                  <label for="camount">Amount in {fromAccount?.currency ?? ''}</label>
-                  <input id="camount" name="amount" class="input" inputmode="decimal" required placeholder="0.00" value={v.amount ?? ''} aria-invalid={!!fe.amount} />
-                  {#if fe.amount}<p class="err">{fe.amount}</p>{/if}
-                </div>
-                <p class="hint">Check the address and network: crypto sent to a wrong address can’t be brought back.</p>
-                <button class="btn btn--block" disabled={busy}>{busy ? 'Sending…' : `Send ${fromAccount?.currency ?? ''}`}</button>
-              </form>
-            {:else}
-              <p class="bk-empty">You don’t have a crypto wallet yet. <a href="/dashboard/accounts">Add USDC, BTC or ETH</a></p>
-            {/if}
+            <div class="stack">
+              <p>Crypto leaves your wallet only to an address you have whitelisted, confirmed with a code from your security code app. New addresses wait 60 minutes first, and your first payment to an address starts with a few questions to protect you from scams.</p>
+              <a class="btn btn--block" href="/dashboard/withdraw">Send crypto safely</a>
+            </div>
 
           {:else}
             {#if accounts.length > 1}

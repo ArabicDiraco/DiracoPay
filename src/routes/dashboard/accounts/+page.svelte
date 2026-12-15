@@ -43,7 +43,7 @@
             </span>
             <span class="right">
               <span class="bk-amt">{amountText(a.balance.available, a.currency)} {a.currency}</span>
-              <span class="links"><a href="/dashboard/receive?account={a.id}">Receive</a><a href="/dashboard/send?from={a.id}{isCrypto(a.currency) ? '&tab=crypto' : ''}">Send</a></span>
+              <span class="links"><a href="/dashboard/receive?account={a.id}">Receive</a><a href={isCrypto(a.currency) ? '/dashboard/withdraw' : `/dashboard/send?from=${a.id}`}>Send</a></span>
             </span>
           </li>
         {/each}

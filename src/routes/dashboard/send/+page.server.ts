@@ -63,16 +63,6 @@ export const actions: Actions = {
     });
   },
 
-  /** Crypto to an outside wallet address. */
-  crypto: async ({ request, locals, cookies }) => {
-    const f = await request.formData();
-    const values = { from: text(f, 'from'), address: text(f, 'address'), network: text(f, 'network'), amount: amountOf(f) };
-    return run(locals.user, cookies, 'crypto', values, async (ref, u) => ({
-      tab: 'crypto',
-      transfer: await bank.transfer(u, ref, { type: 'crypto', fromAccountId: values.from, toAddress: values.address, network: values.network || undefined, amount: values.amount }, text(f, 'key'))
-    }));
-  },
-
   /** Exchange, step 1: a price that holds for a short time. */
   quote: async ({ request, locals, cookies }) => {
     const f = await request.formData();

@@ -3,7 +3,7 @@ import { env } from '$env/dynamic/private';
 import type { Cookies } from '@sveltejs/kit';
 import type { PayUser } from '$lib/server/authFlow';
 import { backend } from '$lib/server/store';
-import type { BillingInvoice, BillingOverview, BillingPlan, BillingQuote, BankAccount, BankActivity, BankCard, BankCustomer, BankMembership, BankOverview, BankReceive, BankTransfer, BankQuote, BankBeneficiary, BankPage, BankStatement,
+import type { SecurityChallenge, SecurityOverview, Withdrawal, WithdrawalAddress, BillingInvoice, BillingOverview, BillingPlan, BillingQuote, BankAccount, BankActivity, BankCard, BankCustomer, BankMembership, BankOverview, BankReceive, BankTransfer, BankQuote, BankBeneficiary, BankPage, BankStatement,
   BankMember, BankPaymentLink, BankSales, BankLinkPayment, PublicLink, LinkReceipt } from '$lib/bank';
 
 /**
@@ -25,7 +25,9 @@ export class BankError extends Error {
     public status: number,
     message: string,
     public code: string | null = null,
-    public fields: Record<string, string> = {}
+    public fields: Record<string, string> = {},
+    /** The backend's raw error details, e.g. the risk factors of RISK_CONFIRMATION_REQUIRED. */
+    public details: unknown = null
   ) {
     super(message);
   }
@@ -106,7 +108,7 @@ export async function answer<T>(res: Response): Promise<T> {
     const fields: Record<string, string> = {};
     if (e?.details && typeof e.details === 'object')
       for (const [k, v] of Object.entries(e.details)) fields[k] = Array.isArray(v) ? String(v[0]) : String(v);
-    throw new BankError(res.status, e?.message || 'Something went wrong. Please try again.', e?.code ?? null, fields);
+    throw new BankError(res.status, e?.message || 'Something went wrong. Please try again.', e?.code ?? null, fields, e?.details ?? null);
   }
   return body as T;
 }
@@ -195,6 +197,28 @@ export const bank = {
     call<BankPage<BankLinkPayment>>(u, `/customers/${ref(r)}/sales/payments?page=${page}&pageSize=25${linkId ? `&linkId=${ref(linkId)}` : ''}`),
   refundSale: (u: PayUser, r: string, id: string, reason?: string) =>
     call<BankLinkPayment>(u, `/customers/${ref(r)}/sales/payments/${ref(id)}/refund`, post({ reason })),
+  // Crypto withdrawals: security code app, whitelisted addresses (60-minute wait), questionnaire, confirmation, holds.
+  security: (u: PayUser, r: string) => call<SecurityOverview>(u, `/customers/${ref(r)}/security`),
+  startMfa: (u: PayUser, r: string) => call<{ secret: string; otpAuthUri: string }>(u, `/customers/${ref(r)}/security/mfa`, post({})),
+  confirmMfa: (u: PayUser, r: string, code: string) => call<null>(u, `/customers/${ref(r)}/security/mfa/confirm`, post({ code })),
+  challenge: (u: PayUser, r: string, purpose: 'address_verify' | 'withdrawal_confirm' | 'unlock', subject?: string) =>
+    call<SecurityChallenge>(u, `/customers/${ref(r)}/security/challenges?purpose=${purpose}${subject ? `&subject=${ref(subject)}` : ''}`, post({})),
+  lockAccount: (u: PayUser, r: string, reason: string) => call<SecurityOverview>(u, `/customers/${ref(r)}/security/lock`, post({ reason })),
+  addresses: (u: PayUser, r: string) => call<WithdrawalAddress[]>(u, `/customers/${ref(r)}/security/addresses`),
+  addAddress: (u: PayUser, r: string, input: { network: string; address: string; label: string }) =>
+    call<WithdrawalAddress>(u, `/customers/${ref(r)}/security/addresses`, post(input)),
+  verifyAddress: (u: PayUser, r: string, id: string, challengeId: string, code: string) =>
+    call<WithdrawalAddress>(u, `/customers/${ref(r)}/security/addresses/${ref(id)}/verify`, post({ challengeId, code })),
+  removeAddress: (u: PayUser, r: string, id: string) => call<null>(u, `/customers/${ref(r)}/security/addresses/${ref(id)}`, { method: 'DELETE' }),
+  withdrawals: (u: PayUser, r: string) => call<Withdrawal[]>(u, `/customers/${ref(r)}/security/withdrawals`),
+  withdrawal: (u: PayUser, r: string, id: string) => call<Withdrawal>(u, `/customers/${ref(r)}/security/withdrawals/${ref(id)}`),
+  startWithdrawal: (u: PayUser, r: string, input: { accountId: string; addressId: string; amount: string; onCall: boolean }, idempotencyKey?: string) =>
+    call<Withdrawal>(u, `/customers/${ref(r)}/security/withdrawals`, post({ ...input, idempotencyKey: idempotencyKey || randomUUID() })),
+  answerQuestionnaire: (u: PayUser, r: string, id: string, answers: Record<string, string | boolean>) =>
+    call<Withdrawal>(u, `/customers/${ref(r)}/security/withdrawals/${ref(id)}/questionnaire`, post(answers)),
+  confirmWithdrawal: (u: PayUser, r: string, id: string, input: { challengeId: string; code: string; confirmAddress: string; acceptRisk: boolean }) =>
+    call<Withdrawal>(u, `/customers/${ref(r)}/security/withdrawals/${ref(id)}/confirm`, post(input)),
+  cancelWithdrawal: (u: PayUser, r: string, id: string) => call<Withdrawal>(u, `/customers/${ref(r)}/security/withdrawals/${ref(id)}/cancel`, post({})),
   billing: (u: PayUser, r: string) => call<BillingOverview>(u, `/customers/${ref(r)}/billing`),
   billingPlans: (u: PayUser, r: string) => call<BillingPlan[]>(u, `/customers/${ref(r)}/billing/plans`),
   billingQuote: (u: PayUser, r: string, plan: string) => call<BillingQuote>(u, `/customers/${ref(r)}/billing/quote?plan=${ref(plan)}`),
