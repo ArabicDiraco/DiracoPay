@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { invalidateAll } from '$app/navigation';
   import { page } from '$app/stores';
   import type { SiteLanguage } from '$lib/siteContent';
+  import LangSwitch from './LangSwitch.svelte';
   import SmartSearch from './SmartSearch.svelte';
 
   /** Signed in at auth.diraco.com, or null. */
@@ -17,25 +17,6 @@
     { href: '/business', label: t['nav.business'] ?? 'Business' },
     { href: '/authentic', label: t['nav.authentic'] ?? 'Authentic' }
   ];
-
-  let switchingLang = false;
-
-  async function switchLanguage(code: string) {
-    if (switchingLang || code === lang.code) return;
-    switchingLang = true;
-    try {
-      const res = await fetch('/api/lang', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ lang: code })
-      });
-      if (res.ok) {
-        await invalidateAll();
-      }
-    } finally {
-      switchingLang = false;
-    }
-  }
 
   /**
    * The person icon (as on the main site). Signed out it signs in at auth.diraco.com and comes
@@ -66,16 +47,6 @@
       <img src="/brand/arabic-diraco-logo.svg" alt="Arabic Diraco" width="1218" height="320" />
     </a>
     <div class="search"><SmartSearch /></div>
-    {#if languages.length > 1}
-      <!-- phones: the language switch sits beside the search, so the top row keeps room for the logo -->
-      <div class="lang-switch lang-switch--phone" role="group" aria-label="Language">
-        {#each languages as item (item.code)}
-          <button type="button" class="lang-btn" class:active={lang.code === item.code} disabled={switchingLang} on:click={() => switchLanguage(item.code)}>
-            {item.code === 'en' ? 'EN' : item.nativeName}
-          </button>
-        {/each}
-      </div>
-    {/if}
     <nav class="nav" aria-label="Main menu">
       {#each links as item}
         {@const active = isActive(item.href, path)}
@@ -83,21 +54,8 @@
       {/each}
     </nav>
     <div class="user">
-      {#if languages.length > 1}
-        <div class="lang-switch lang-switch--bar" role="group" aria-label="Language">
-          {#each languages as item (item.code)}
-            <button
-              type="button"
-              class="lang-btn"
-              class:active={lang.code === item.code}
-              disabled={switchingLang}
-              on:click={() => switchLanguage(item.code)}
-            >
-              {item.code === 'en' ? 'EN' : item.nativeName}
-            </button>
-          {/each}
-        </div>
-      {/if}
+      <!-- on phones the language switch is in the footer -->
+      <div class="bar-lang"><LangSwitch {lang} {languages} /></div>
       <!-- phones only: install Diraco Pay on the home screen -->
       <a href="/app" class="get-app">{t['nav.getApp'] ?? 'Get the App'}</a>
       {#if user}
@@ -197,10 +155,6 @@
     display: flex;
     align-items: center;
     gap: 0.625rem;
-  }
-
-  .lang-switch.lang-switch--phone {
-    display: none;
   }
 
   .get-app {
@@ -310,6 +264,10 @@
     background: var(--ad-fill);
   }
 
+  .bar-lang {
+    display: contents;
+  }
+
   @media (max-width: 860px) {
     .topbar-inner {
       flex-wrap: wrap;
@@ -356,53 +314,9 @@
       display: inline-flex;
     }
 
-    /* search and language switch share the second row */
-    .topbar-inner {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      align-items: center;
-    }
-
-    .brand {
-      grid-column: 1 / -1;
-    }
-
-    .lang-switch.lang-switch--bar {
+    .bar-lang {
       display: none;
     }
-
-    .lang-switch.lang-switch--phone {
-      display: inline-flex;
-      order: 4;
-    }
   }
 
-  .lang-switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.15rem;
-    padding: 0.2rem;
-    border-radius: 999px;
-    background: var(--ad-fill);
-  }
-
-  .lang-btn {
-    border: 0;
-    background: transparent;
-    color: var(--ad-muted);
-    font: inherit;
-    font-size: 0.78rem;
-    font-weight: 600;
-    padding: 0.28rem 0.55rem;
-    border-radius: 999px;
-    cursor: pointer;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
-  .lang-btn.active {
-    background: #ffffff;
-    color: var(--ad-ink);
-    box-shadow: 0 0 0 1px var(--ad-border);
-  }
 </style>

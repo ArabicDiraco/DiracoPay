@@ -20,7 +20,7 @@
   <main>
     <slot />
   </main>
-  <Footer t={data.t} />
+  <Footer t={data.t} lang={data.lang} languages={data.languages} />
 </div>
 
 <style>

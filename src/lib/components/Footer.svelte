@@ -1,7 +1,10 @@
 <script lang="ts">
-  import { formatSiteText } from '$lib/siteContent';
+  import { formatSiteText, type SiteLanguage } from '$lib/siteContent';
+  import LangSwitch from './LangSwitch.svelte';
 
   export let t: Record<string, string> = {};
+  export let lang: SiteLanguage | null = null;
+  export let languages: SiteLanguage[] = [];
 
   $: copyright = formatSiteText(t['footer.copyright'] ?? '© {year} Arabic Diraco Inc | Arabic Diraco L.L.C S.O.C');
 </script>
@@ -9,6 +12,10 @@
 <footer class="footer">
   <div class="container footer-inner">
     <p dir="ltr" class="copyright">{copyright}</p>
+    {#if lang}
+      <!-- phones only: on wider screens the switch is in the top bar -->
+      <div class="footer-lang"><LangSwitch {lang} {languages} /></div>
+    {/if}
     <nav aria-label="Footer">
       <a href="/personal">{t['nav.personal'] ?? 'Personal'}</a>
       <a href="/business">{t['nav.business'] ?? 'Business'}</a>
@@ -49,6 +56,18 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding-block: 1.5rem;
+  }
+
+  .footer-lang {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .footer-lang {
+      display: block;
+      order: -1;
+      flex-basis: 100%;
+    }
   }
 
   .footer p {
