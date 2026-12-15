@@ -78,9 +78,9 @@ function write(cookies: Cookies, data: SessionData) {
   cookies.set(SESSION_COOKIE, seal(data), cookieOptions(maxAge));
 }
 
-export function startAuthenticSession(cookies: Cookies, verified: VerifiedLogin) {
+function authenticSessionData(verified: VerifiedLogin): AuthenticSessionData {
   const now = Date.now();
-  write(cookies, {
+  return {
     provider: 'authentic',
     sessionId: randomBytes(24).toString('base64url'),
     authentic: {
@@ -91,7 +91,29 @@ export function startAuthenticSession(cookies: Cookies, verified: VerifiedLogin)
       approvedAt: verified.approvedAt
     },
     expiresAt: new Date(now + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  });
+  };
+}
+
+export function startAuthenticSession(cookies: Cookies, verified: VerifiedLogin) {
+  write(cookies, authenticSessionData(verified));
+}
+
+/**
+ * A session for the Diro iOS app: the same sealed value as the cookie, handed to the app once
+ * after a verified AUTHENTIC approval, and sent back as `Authorization: Bearer <token>`.
+ */
+export function issueAppSessionToken(verified: VerifiedLogin): { token: string; expiresAt: string } {
+  const data = authenticSessionData(verified);
+  return { token: seal(data), expiresAt: data.expiresAt };
+}
+
+/** The user behind an app bearer token; only AUTHENTIC sessions are accepted as bearer tokens. */
+export function getBearerUser(authorization: string | null): PayUser | null {
+  const match = /^Bearer\s+([A-Za-z0-9_-]{40,4096})$/.exec((authorization || '').trim());
+  if (!match) return null;
+  const data = unseal(match[1]);
+  if (!data || data.provider !== 'authentic' || Date.parse(data.expiresAt) <= Date.now()) return null;
+  return toAuthenticPayUser(data.authentic);
 }
 
 export function startSession(cookies: Cookies, user: PryselUser) {

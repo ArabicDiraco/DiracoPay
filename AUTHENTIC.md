@@ -118,3 +118,20 @@ Companion SDKs in the AUTHENTIC repository:
 | `static/authentic/screen-04-scan.png` | Unified QR scanner for `otpauth://` setup and AUTHENTIC login codes |
 | `static/authentic/screen-05-devices.png` | Trusted Devices list with IP, last activity, and one-tap revoke |
 | `static/authentic/screen-06-identity.png` | On-device identity document verification selector |
+
+## Sign-in from the Diro iOS app
+
+The Diro app never holds the AUTHENTIC client secret. It asks this server:
+
+1. `POST /api/app/authentic/start` → `{ handle, requestId, appLink, displayCode, expiresAt }`.
+   The app keeps `handle` in memory (it is the proof for step 3) and opens `appLink`
+   (`authentic://login/...`) with the AUTHENTIC app.
+2. AUTHENTIC returns the iPhone to `diro://authentic/return?authentic_request=…&authentic_status=…`
+   (`AUTHENTIC_APP_RETURN_URL`, register it on the `diraco-pay` client). The query is only a hint.
+3. `POST /api/app/authentic/finish` with `{ "handle": "…" }`. The server asks AUTHENTIC for the request,
+   verifies the signed approval (signature, client, request id, code, no transaction), and returns once:
+   `{ status: "approved", token, tokenType: "Bearer", expiresAt, user }`. Other answers:
+   `pending`, `claimed`, `rejected`, `expired`.
+4. The app sends `Authorization: Bearer <token>` to `/api/app/*` (for example `GET /api/app/me`).
+   The token is the same AES-256-GCM sealed session as the cookie, valid 30 days, and is accepted only
+   under `/api/app/`, never for pages or form posts.

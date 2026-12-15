@@ -66,6 +66,11 @@ export function authenticReturnUrl(): string {
   return `${siteUrl()}/authentic/return`;
 }
 
+/** Where AUTHENTIC sends the iPhone back after an approval started by the Diro app. */
+export function authenticAppReturnUrl(): string {
+  return readEnv('AUTHENTIC_APP_RETURN_URL') || 'diro://authentic/return';
+}
+
 export function isAuthenticConfigured(): boolean {
   return Boolean(authenticClientId() && authenticClientSecret() && isSessionConfigured());
 }
