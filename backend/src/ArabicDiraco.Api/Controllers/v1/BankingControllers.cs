@@ -250,6 +250,33 @@ public sealed class BankingOpsController : ControllerBase
     [HttpPost("cases/{id:guid}/decide")]
     public async Task<ActionResult<BankCaseDto>> DecideCase(Guid id, [FromBody] BankCaseDecisionInput input, CancellationToken ct) => await _ops.DecideCaseAsync(id, input, ct);
 
+    // Security holds: Wireless blocked after a second failed pairing; money out is held until the fraud desk lifts it.
+
+    [HttpGet("security-holds")]
+    public async Task<ActionResult<BankPage<BankSecurityHoldDto>>> SecurityHolds([FromQuery] string? status, [FromServices] WirelessSecurityService wave,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) => await wave.HoldsAsync(status, page, pageSize, ct);
+
+    [HttpGet("security-holds/{id:guid}")]
+    public async Task<ActionResult<BankSecurityHoldDto>> SecurityHold(Guid id, [FromServices] WirelessSecurityService wave, CancellationToken ct) =>
+        await wave.HoldAsync(id, ct);
+
+    [HttpPost("security-holds/{id:guid}/contact")]
+    public async Task<ActionResult<BankSecurityHoldDto>> SecurityHoldContact(Guid id, [FromBody] BankSecurityHoldContactInput input,
+        [FromServices] WirelessSecurityService wave, CancellationToken ct) => await wave.ContactAsync(id, input, ct);
+
+    [HttpPost("security-holds/{id:guid}/release")]
+    public async Task<ActionResult<BankSecurityHoldDto>> SecurityHoldRelease(Guid id, [FromBody] BankSecurityHoldReleaseInput input,
+        [FromServices] WirelessSecurityService wave, CancellationToken ct) => await wave.ReleaseAsync(id, input, ct);
+
+    /// <summary>The full record of a hold as a JSON file, for the fraud desk and, when the law requires it, the authorities.</summary>
+    [HttpGet("security-holds/{id:guid}/report")]
+    public async Task<IActionResult> SecurityHoldReport(Guid id, [FromServices] WirelessSecurityService wave, CancellationToken ct)
+    {
+        var (name, content) = await wave.ReportAsync(id, ct);
+        Response.Headers.CacheControl = "no-store";
+        return File(content, "application/json", name);
+    }
+
     [HttpGet("transfers")]
     public async Task<ActionResult<BankPage<BankTransferDto>>> Transfers([FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 25,
         CancellationToken ct = default) => await _ops.TransfersAsync(status, page, pageSize, ct);

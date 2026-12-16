@@ -190,6 +190,12 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             "SELECT 1 FROM \"BankAccounts\" WHERE \"Id\" = ANY({0}) ORDER BY \"Id\" FOR UPDATE", new object[] { ordered }, ct);
     }
 
+    public async Task LockKeyAsync(string key, CancellationToken ct)
+    {
+        if (!Database.IsNpgsql() || Database.CurrentTransaction is null) return;
+        await Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended({0}, 7))", new object[] { key }, ct);
+    }
+
     public bool IsWriteConflict(Exception exception)
     {
         for (var e = exception; e is not null; e = e.InnerException)
@@ -206,6 +212,10 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<SbomComponent> SbomComponents => Set<SbomComponent>();
     public DbSet<DiracoPayReceipt> DiracoPayReceipts => Set<DiracoPayReceipt>();
     public DbSet<DiracoPayIdentity> DiracoPayIdentities => Set<DiracoPayIdentity>();
+    public DbSet<WaveFailure> WaveFailures => Set<WaveFailure>();
+    public DbSet<BankSecurityHold> BankSecurityHolds => Set<BankSecurityHold>();
+    public DbSet<BankSecurityHoldEvent> BankSecurityHoldEvents => Set<BankSecurityHoldEvent>();
+    public DbSet<WaveAuditEvent> WaveAuditEvents => Set<WaveAuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
 
@@ -1841,6 +1851,49 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.HasIndex(i => i.UserId).IsUnique();
             b.Property(i => i.CentralUserId).HasMaxLength(128).IsRequired();
             b.HasOne<User>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<WaveFailure>(b =>
+        {
+            b.HasIndex(f => new { f.CentralUserId, f.AtUtc });
+            b.Property(f => f.CentralUserId).HasMaxLength(128).IsRequired();
+            b.Property(f => f.Kind).HasMaxLength(32).IsRequired();
+            b.Property(f => f.PairingId).HasMaxLength(64);
+            b.Property(f => f.Browser).HasMaxLength(120);
+            b.Property(f => f.IpAddress).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<BankSecurityHold>(b =>
+        {
+            b.HasIndex(h => h.CaseReference).IsUnique();
+            b.HasIndex(h => new { h.CentralUserId, h.EndsAtUtc });
+            b.HasIndex(h => h.UserId);
+            b.HasIndex(h => h.Email);
+            b.Property(h => h.CaseReference).HasMaxLength(20).IsRequired();
+            b.Property(h => h.CentralUserId).HasMaxLength(128).IsRequired();
+            b.Property(h => h.Email).HasMaxLength(254);
+            b.Property(h => h.Reason).HasMaxLength(40).IsRequired();
+            b.Property(h => h.ContactChannel).HasMaxLength(10);
+            b.Property(h => h.ReleaseNote).HasMaxLength(2000);
+            b.Property(h => h.Version).IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<BankSecurityHoldEvent>(b =>
+        {
+            b.HasIndex(e => new { e.HoldId, e.AtUtc });
+            b.Property(e => e.Type).HasMaxLength(32).IsRequired();
+            b.Property(e => e.Note).HasMaxLength(2000);
+            b.HasOne<BankSecurityHold>().WithMany().HasForeignKey(e => e.HoldId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<WaveAuditEvent>(b =>
+        {
+            b.HasIndex(e => new { e.CentralUserId, e.ReceivedAtUtc });
+            b.HasIndex(e => e.PairingId);
+            b.Property(e => e.Type).HasMaxLength(48).IsRequired();
+            b.Property(e => e.CentralUserId).HasMaxLength(128);
+            b.Property(e => e.PairingId).HasMaxLength(64);
+            b.Property(e => e.DataJson).HasMaxLength(4096).IsRequired();
         });
 
         modelBuilder.Entity<DiracoPayReceipt>(b =>

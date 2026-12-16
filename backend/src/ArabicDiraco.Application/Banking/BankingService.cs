@@ -542,6 +542,7 @@ public sealed partial class BankingService
             }
             RequireRole(m, BankMemberRoles.CanInitiate, "make payments");
             RequireActive(m.Customer);
+            await BankSecurityHolds.RequireNoneAsync(_db, m.Member.UserId, ct);
             var transfer = await BuildTransferAsync(m, input, key, hash, ct);
             _db.BankTransfers.Add(transfer);
             var from = await _db.BankAccounts.FirstAsync(a => a.Id == transfer.FromAccountId, ct);
@@ -694,6 +695,7 @@ public sealed partial class BankingService
             if (t.Status != BankTransferStates.PendingApproval) throw CmsException.Conflict("TRANSFER_STATE", "This payment isn't waiting for approval.");
             if (t.InitiatedByUserId == m.Member.UserId) throw CmsException.Forbidden("Someone else must approve a payment you made.");
             RequireActive(m.Customer);
+            await BankSecurityHolds.RequireNoneAsync(_db, m.Member.UserId, ct);
             t.ApprovedByUserId = m.Member.UserId;
             CmsAudit.Add(_db, _access.Context, "banking.transfer.approve", "bank-transfer", t.Id.ToString(),
                 new { m.Customer.Reference, transfer = t.Reference, note = CmsText.Truncate(input.Note ?? string.Empty, 300) });

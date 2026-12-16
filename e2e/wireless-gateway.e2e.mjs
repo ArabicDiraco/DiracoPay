@@ -51,7 +51,26 @@ const check = (name, ok, detail = '') => {
 };
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const shot = async (page, name, opts = {}) => SHOTS && page.screenshot({ path: join(SHOTS, `${name}.png`), ...opts });
+/** Waits for entry animations (not endless ones such as a pulsing dot) so a screenshot shows the finished page. */
+const settle = (page) =>
+  page
+    .evaluate(() =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming?.().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => undefined))
+        ),
+        new Promise((r) => setTimeout(r, 3000))
+      ])
+    )
+    .catch(() => undefined);
+const shot = async (page, name, opts = {}) => {
+  if (!SHOTS) return;
+  await settle(page);
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), ...opts });
+};
 
 /** Approves (or rejects) a request in AUTHENTIC as this test's person, like the AUTHENTIC app. */
 function authentic(link, { reject = false } = {}) {

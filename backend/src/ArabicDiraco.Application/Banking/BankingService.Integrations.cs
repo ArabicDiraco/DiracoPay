@@ -21,6 +21,7 @@ public sealed partial class BankingService
     {
         var m = await MemberAsync(reference, ct);
         RequireRole(m, BankMemberRoles.CanApprove, "refund payments");
+        await BankSecurityHolds.RequireNoneAsync(_db, m.Member.UserId, ct);
         var errors = new CmsValidationErrors();
         var reason = Text(input.Reason, 0, 140, errors, "reason", false);
         if (errors.Count > 0) throw CmsException.Invalid("Check the refund.", errors);

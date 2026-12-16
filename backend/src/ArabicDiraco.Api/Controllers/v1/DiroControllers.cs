@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ArabicDiraco.Application.Banking;
 using ArabicDiraco.Application.Cms;
 using ArabicDiraco.Application.Diro;
 using ArabicDiraco.Application.Interfaces;
@@ -375,7 +376,8 @@ public sealed class DiroAccountController : ControllerBase
     [HttpPost("payments/{id}/refund")]
     public async Task<IActionResult> Refund(string customer, string id, [FromQuery] string? mode, [FromBody] DiroRefundInput? input, CancellationToken ct)
     {
-        var (c, _, _) = await MemberAsync(customer, Approvers, ct);
+        var (c, _, userId) = await MemberAsync(customer, Approvers, ct);
+        await BankSecurityHolds.RequireNoneAsync(_db, userId, ct);
         return StatusCode(StatusCodes.Status201Created, await _engine.RefundAsync(c.Id, Mode(mode), id, input ?? new DiroRefundInput(), IdempotencyKey, ct));
     }
 
@@ -483,7 +485,8 @@ public sealed class DiroAccountController : ControllerBase
     [HttpPost("requests/{id}/pay")]
     public async Task<IActionResult> PayRequest(string customer, string id, [FromBody] DiroCheckoutController.PayInput input, [FromServices] DiroRequestService requests, CancellationToken ct)
     {
-        var (c, _, _) = await MemberAsync(customer, Initiators, ct);
+        var (c, _, userId) = await MemberAsync(customer, Initiators, ct);
+        await BankSecurityHolds.RequireNoneAsync(_db, userId, ct);
         var key = input.IdempotencyKey ?? IdempotencyKey ?? "";
         return StatusCode(StatusCodes.Status201Created, await requests.PayAsync(id, input.Method, input.Amount, c.Email, null, key, c.Id, ct));
     }
@@ -497,7 +500,8 @@ public sealed class DiroAccountController : ControllerBase
     [HttpPost("send")]
     public async Task<IActionResult> Send(string customer, [FromQuery] string? mode, [FromBody] SendInput input, [FromServices] DiroRequestService requests, CancellationToken ct)
     {
-        var (c, _, _) = await MemberAsync(customer, Initiators, ct);
+        var (c, _, userId) = await MemberAsync(customer, Initiators, ct);
+        await BankSecurityHolds.RequireNoneAsync(_db, userId, ct);
         return StatusCode(StatusCodes.Status201Created, await requests.SendAsync(c, Mode(mode), input.To ?? "", input.Amount, (input.Currency ?? "EUR").ToUpperInvariant(),
             input.Description, input.Method, IdempotencyKey ?? "", ct));
     }

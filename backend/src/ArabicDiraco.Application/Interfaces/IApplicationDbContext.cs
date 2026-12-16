@@ -171,6 +171,10 @@ public interface IApplicationDbContext
     DbSet<SbomComponent> SbomComponents { get; }
     DbSet<DiracoPayReceipt> DiracoPayReceipts { get; }
     DbSet<DiracoPayIdentity> DiracoPayIdentities { get; }
+    DbSet<WaveFailure> WaveFailures { get; }
+    DbSet<BankSecurityHold> BankSecurityHolds { get; }
+    DbSet<BankSecurityHoldEvent> BankSecurityHoldEvents { get; }
+    DbSet<WaveAuditEvent> WaveAuditEvents { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
@@ -182,6 +186,12 @@ public interface IApplicationDbContext
 
     /// <summary>Locks banking accounts until the current transaction ends (SELECT … FOR UPDATE, in id order). A no-op without PostgreSQL.</summary>
     Task LockBankAccountsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
+    /// <summary>
+    /// Serializes work on one key (for example one person's Wireless security) until the current transaction ends
+    /// (pg_advisory_xact_lock). A no-op without PostgreSQL or outside a transaction.
+    /// </summary>
+    Task LockKeyAsync(string key, CancellationToken ct);
 
     /// <summary>Whether a failure is a write conflict worth retrying: a concurrency token, a unique key, a deadlock or a serialization failure.</summary>
     bool IsWriteConflict(Exception exception);

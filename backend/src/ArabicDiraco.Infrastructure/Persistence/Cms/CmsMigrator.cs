@@ -124,7 +124,33 @@ public static class CmsMigrator
             {
                 "UPDATE \"DiroPaymentRequests\" SET \"Handle\" = NULL WHERE \"Handle\" IS NOT NULL AND (length(\"Handle\") <> 20 OR \"Handle\" ~ '[^0-9a-z]');",
             }),
+
+        new("20261216_01_wireless_gateway_security",
+            "Wireless Gateway security (Diraco Pay website and Diro app): failed pairings (append-only), security holds after a second failure with their history (append-only), and the gateway's audit events (append-only); holds are never deleted and keep to 3 hours minimum and 30 days maximum",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(),
+                    new[] { "WaveFailures", "BankSecurityHolds", "BankSecurityHoldEvents", "WaveAuditEvents" })
+                .Concat(WirelessSecurityGuards()).ToList()),
     };
+
+    /// <summary>
+    /// The database's own rules for Wireless security: failures, hold history and gateway audit events can't be changed or
+    /// removed; a hold can't be deleted, lasts at most 30 days, can't be lifted before its earliest end, and is only
+    /// lifted after the customer was contacted.
+    /// </summary>
+    private static IEnumerable<string> WirelessSecurityGuards() =>
+        AppendOnly("WaveFailures", "BankSecurityHoldEvents", "WaveAuditEvents").Concat(new[]
+        {
+            "DROP TRIGGER IF EXISTS \"TR_BankSecurityHolds_no_delete\" ON \"BankSecurityHolds\";",
+            "CREATE TRIGGER \"TR_BankSecurityHolds_no_delete\" BEFORE DELETE ON \"BankSecurityHolds\" FOR EACH ROW EXECUTE FUNCTION platform_append_only();",
+            "DROP TRIGGER IF EXISTS \"TR_BankSecurityHolds_no_truncate\" ON \"BankSecurityHolds\";",
+            "CREATE TRIGGER \"TR_BankSecurityHolds_no_truncate\" BEFORE TRUNCATE ON \"BankSecurityHolds\" FOR EACH STATEMENT EXECUTE FUNCTION platform_append_only();",
+            Check("BankSecurityHolds", "CK_BankSecurityHolds_window",
+                "\"NotBeforeUtc\" >= \"StartsAtUtc\" + interval '3 hours' AND \"EndsAtUtc\" > \"NotBeforeUtc\" AND \"EndsAtUtc\" <= \"StartsAtUtc\" + interval '30 days'"),
+            Check("BankSecurityHolds", "CK_BankSecurityHolds_release",
+                "\"ReleasedAtUtc\" IS NULL OR (\"ReleasedAtUtc\" >= \"NotBeforeUtc\" AND \"ContactedAtUtc\" IS NOT NULL AND \"ReleasedByUserId\" IS NOT NULL)"),
+            Check("BankSecurityHolds", "CK_BankSecurityHolds_contact", "\"ContactChannel\" IS NULL OR \"ContactChannel\" IN ('phone', 'email')"),
+            Check("WaveFailures", "CK_WaveFailures_kind", "\"Kind\" IN ('rejected_in_authentic', 'key_mismatch', 'not_me')"),
+        });
 
     /// <summary>The DIRO ledger and payment history are append-only: the database refuses UPDATE and DELETE on them (PostgreSQL).</summary>
     public static readonly IReadOnlyList<string> DiroLedgerGuards = new[]
