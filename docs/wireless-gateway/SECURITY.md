@@ -12,7 +12,7 @@
 | Local network alone | The bank pages open only after the server saw the channel binding from both sides and all online checks pass |
 | Browser making payments | The browser session is view-only; the bank backend refuses writes from web tokens (403) |
 | Malicious files | Allow-list by magic bytes, size and quota limits, SHA-256 check, names sanitised, files stored only in Diro's sandbox (not in backups) |
-| DNS rebinding / foreign pages | No listening server on the iPhone; Diraco Pay APIs check origin, cookies are `SameSite=Strict` |
+| DNS rebinding / foreign pages | No listening server on the iPhone to rebind to; browser APIs need the `SameSite=Strict` pairing cookie, phone APIs the app's Bearer token |
 | Brute force | Rate limit on pairing starts (12 per IP per 2 minutes) |
 
 The QR code holds only an AUTHENTIC request link: no keys, tokens or bank data. Credentials and tokens
