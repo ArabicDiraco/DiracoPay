@@ -208,6 +208,8 @@ export class WaveSession {
     for (let offset = 0; offset < source.size; offset += 1024 * 1024) {
       hasher.update(await source.read(offset, Math.min(1024 * 1024, source.size - offset)));
     }
+    // Cancelled while hashing: nothing to offer.
+    if (info.state !== 'hashing') return tid;
     info.sha256 = toHex(hasher.digest());
     info.state = 'queued';
     this.emitTransfer(info);
@@ -226,6 +228,8 @@ export class WaveSession {
     this.emitTransfer(t.info);
     if (this.phase === 'open') void this.sendMessage('transfer.cancel', { tid });
     this.wake();
+    // A cancelled send frees a slot for the next file in the queue.
+    if (out) void this.offerQueued().catch(() => undefined);
   }
 
   // ── internals ──────────────────────────────────────────────────────────────────────────────
@@ -442,7 +446,9 @@ export class WaveSession {
         return;
       case 'transfer.verified': {
         const t = this.store.outgoing.get(String(b.tid));
-        if (!t || t.info.state !== 'verifying') throw new ProtocolError('unexpected', 'verified');
+        if (!t) throw new ProtocolError('unexpected', 'verified');
+        if (!this.store.isActive(t.info)) return; // cancelled here while the receiver was verifying
+        if (t.info.state !== 'verifying') throw new ProtocolError('unexpected', 'verified');
         const ok = b.sha256 === t.info.sha256;
         t.info.state = ok ? 'done' : 'failed';
         t.info.reason = ok ? undefined : 'integrity';
@@ -545,7 +551,9 @@ export class WaveSession {
 
   private onAccept(b: Body) {
     const t = this.store.outgoing.get(String(b.tid));
-    if (!t || t.info.state !== 'offered') throw new ProtocolError('unexpected', 'accept');
+    if (!t) throw new ProtocolError('unexpected', 'accept');
+    if (!this.store.isActive(t.info)) return; // cancelled here while the accept was on its way
+    if (t.info.state !== 'offered') throw new ProtocolError('unexpected', 'accept');
     const have = b.have;
     if (typeof have !== 'number' || have < 0 || have > t.info.size || (have % WAVE_LIMITS.chunkBytes !== 0 && have !== t.info.size)) {
       throw new ProtocolError('malformed', 'have');

@@ -7,6 +7,7 @@ import { checkOffer, sanitizeFileName } from './policy';
 import { Direction, open, ProtocolError, seal, WAVE_LIMITS } from './protocol';
 import { connectPair, fakePdf, memorySinks, memorySource } from './testkit';
 import { TransferStore } from './transfer';
+import type { WaveEvent } from './session';
 
 const ready = (e: { type: string }) => e.type === 'ready';
 const closed = (e: { type: string }) => e.type === 'closed';
@@ -248,6 +249,61 @@ describe('sessions', () => {
     await pair.waitFor('browser', (e) => e.type === 'transfer' && e.transfer.tid === tid && e.transfer.state === 'cancelled');
     pair.gateway.end();
   }, 20000);
+
+  it('ignore a late accept for a cancelled file and send the next one', async () => {
+    let holding = false;
+    const held: Array<{ kind: 'text' | 'binary'; data: string | Uint8Array }> = [];
+    const pair = connectPair({
+      options: { maxParallelSends: 1 },
+      tap: (m) => {
+        if (m.from === 'gateway' && holding) {
+          held.push({ kind: m.kind, data: m.data });
+          return [];
+        }
+        return [m];
+      }
+    });
+    await Promise.all([pair.waitFor('gateway', ready), pair.waitFor('browser', ready)]);
+    holding = true; // the gateway's answers wait, so the accept arrives after the cancel
+    const big = await pair.browser.sendFile(memorySource(fakePdf(2 * 1024 * 1024, 6)), 'big.pdf');
+    await pair.waitFor('gateway', (e) => e.type === 'transfer' && e.transfer.tid === big && e.transfer.state === 'receiving');
+    const small = await pair.browser.sendFile(memorySource(utf8('a,b\n1,2\n')), 'small.csv');
+    pair.browser.cancel(big);
+    await pair.waitFor('gateway', (e) => e.type === 'transfer' && e.transfer.tid === big && e.transfer.state === 'cancelled');
+    holding = false;
+    for (const m of held) {
+      if (m.kind === 'text') pair.browser.receiveText(m.data as string);
+      else pair.browser.receiveBinary(m.data as Uint8Array);
+    }
+    const done = (e: WaveEvent) => e.type === 'transfer' && e.transfer.tid === small && e.transfer.state === 'done';
+    await Promise.all([pair.waitFor('browser', done), pair.waitFor('gateway', done)]);
+    expect(pair.events.browser.some(closed)).toBe(false);
+    expect(pair.events.gateway.some(closed)).toBe(false);
+    pair.gateway.end();
+  });
+
+  it('never offers a file cancelled while it was being hashed', async () => {
+    const pair = connectPair({});
+    await Promise.all([pair.waitFor('gateway', ready), pair.waitFor('browser', ready)]);
+    const data = fakePdf(3 * 1024 * 1024, 7);
+    const slow = {
+      size: data.length,
+      read: async (o: number, l: number) => {
+        await new Promise((r) => setTimeout(r, 15));
+        return data.slice(o, o + l);
+      }
+    };
+    const hashing = pair.waitFor('browser', (e) => e.type === 'transfer' && e.transfer.state === 'hashing');
+    const sending = pair.browser.sendFile(slow, 'slow.pdf');
+    const e = await hashing;
+    if (e.type !== 'transfer') throw new Error('expected a transfer event');
+    pair.browser.cancel(e.transfer.tid);
+    const tid = await sending;
+    expect(pair.transfers('browser').get(tid)?.state).toBe('cancelled');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(pair.transfers('gateway').has(tid)).toBe(false);
+    pair.gateway.end();
+  });
 
   it('time out when the other side goes silent', async () => {
     const pair = connectPair({ options: { pingIntervalMs: 30, timeoutMs: 150 } });
