@@ -258,6 +258,19 @@ try {
   await page.goto(`${SITE}/dashboard`);
   check('…and stays closed', page.url().includes('/gateway'));
 
+  // The same iPhone scans the computer's code with AUTHENTIC while Diro is in the background (gateway off), then
+  // opens Diro and turns the gateway on: the approved computer is waiting for it and connects.
+  await page.goto(`${SITE}/gateway`);
+  await page.waitForSelector('[data-testid=gw-qr] svg', { timeout: 20_000 });
+  await authentic(readDotCode(await page.locator('[data-testid=gw-qr]').innerHTML()));
+  const waiting = await page.waitForSelector('[data-testid=gw-waiting]', { timeout: 20_000 }).then(() => true).catch(() => false);
+  check('Approved in AUTHENTIC before the phone is on → the computer waits for it', waiting);
+  if (waiting) await shot(page, '05b-waiting-for-phone');
+  await sleep(1500);
+  await startPhone();
+  const picked = await page.waitForURL(/\/dashboard/, { timeout: 45_000 }).then(() => true).catch(() => false);
+  check('…the phone turns on and the waiting computer connects', picked, page.url().replace(SITE, ''));
+
   // The computer loses its network: the bank is hidden at once, and afterwards you pair again.
   await startPhone();
   await pair(page);

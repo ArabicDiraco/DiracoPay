@@ -61,7 +61,9 @@ export const POST: RequestHandler = async (event) => {
           appVersion: str(b.appVersion, 20),
           status: status(b.status)
         });
-        return json({ gatewayId: gateway.id, cursor: gateway.mailbox.cursor, security, heartbeatMs: 5000 }, { headers: NO_STORE });
+        // A new gateway has a new mailbox, and it may already hold a "pair" for a computer that was approved in
+        // AUTHENTIC while the phone was off (the same iPhone scanned the code). The phone reads it from the start.
+        return json({ gatewayId: gateway.id, cursor: 0, security, heartbeatMs: 5000 }, { headers: NO_STORE });
       }
       case 'heartbeat': {
         const c = (typeof b.channel === 'object' && b.channel ? b.channel : null) as Record<string, unknown> | null;

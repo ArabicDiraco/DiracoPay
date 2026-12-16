@@ -94,8 +94,10 @@ describe('GatewayHub', () => {
     s.clock.advance(2000);
     await s.hub.advance(pairing);
     expect(pairing.state).toBe('waiting_gateway');
-    await s.hub.startGateway(user(), { deviceName: 'iPhone', appVersion: '1', status: OK_STATUS });
+    const { gateway } = await s.hub.startGateway(user(), { deviceName: 'iPhone', appVersion: '1', status: OK_STATUS });
     expect(pairing.state).toBe('connecting');
+    // The "pair" is already in the new gateway's mailbox: the phone reads it from the start (start returns cursor 0).
+    expect(gateway.mailbox.since(0).map((m) => m.type)).toEqual(['pair']);
   });
 
   it('closes the bank when the phone or the browser goes quiet', async () => {
