@@ -87,7 +87,7 @@ export const POST: RequestHandler = async (event) => {
         const b = await body(event);
         const kind = b.kind === 'answer' ? 'answer' : b.kind === 'bye' ? 'bye' : null;
         if (!kind) throw new GatewayError(400, 'bad_kind');
-        hub.browserSignal(pairing(cookies), { kind, sdp: typeof b.sdp === 'string' ? b.sdp : undefined });
+        hub.browserSignal(pairing(cookies), { kind, sdp: typeof b.sdp === 'string' ? b.sdp : undefined, offerId: str(b.offerId, 64) });
         return json({ ok: true }, { headers: NO_STORE });
       }
       case 'confirm': {

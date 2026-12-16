@@ -10,7 +10,7 @@ import { body, bool, fail, NO_STORE, serviceAvailability, str } from '$lib/serve
  *   POST start      { deviceName, appVersion, status }                → { gatewayId, cursor, security }
  *   POST heartbeat  { gatewayId, status, channel? }                   every 5 s; 15 s of silence = offline
  *   GET  events     ?gatewayId=&after=                                 long-poll (25 s): pair, signal, active, ended, security
- *   POST signal     { gatewayId, pairingId, kind: offer|bye, sdp? }
+ *   POST signal     { gatewayId, pairingId, kind: offer|bye, sdp?, offerId }   offerId: new per offer (16–64 of A-Z a-z 0-9 _ -)
  *   POST confirm    { gatewayId, pairingId, cb }                       DWP channel binding
  *   POST report     { gatewayId, pairingId, kind: not_me|key_mismatch } counts as a failed attempt
  *   POST stop       { gatewayId }
@@ -75,7 +75,12 @@ export const POST: RequestHandler = async (event) => {
       case 'signal': {
         const kind = b.kind === 'offer' ? 'offer' : b.kind === 'bye' ? 'bye' : null;
         if (!kind) throw new GatewayError(400, 'bad_kind');
-        hub.gatewaySignal(gatewayId, user, { pairingId: str(b.pairingId, 64), kind, sdp: typeof b.sdp === 'string' ? b.sdp : undefined });
+        hub.gatewaySignal(gatewayId, user, {
+          pairingId: str(b.pairingId, 64),
+          kind,
+          sdp: typeof b.sdp === 'string' ? b.sdp : undefined,
+          offerId: str(b.offerId, 64)
+        });
         return json({ ok: true }, { headers: NO_STORE });
       }
       case 'confirm': {

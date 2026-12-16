@@ -12,9 +12,17 @@
   onMount(() => {
     client = gatewayClient();
     const unsubscribe = client.store.subscribe((value) => (s = value));
-    client.whenEnded((reason) => void goto(`/gateway?reason=${encodeURIComponent(reason)}`, { replaceState: true }));
-    void client.resume();
-    return unsubscribe;
+    const leave = (reason: string) => void goto(`/gateway?reason=${encodeURIComponent(reason)}`, { replaceState: true });
+    client.whenEnded(leave);
+    // This page was served because the pairing was valid; if it is not any more (ended while the
+    // page loaded, or after a reload), leave the bank at once.
+    void client.resume().then((ok) => {
+      if (!ok) leave(client?.current.endReason ?? 'expired');
+    });
+    return () => {
+      unsubscribe();
+      client?.whenEnded(null);
+    };
   });
 
   const pretty = (code: string | null) => (code && code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : '');

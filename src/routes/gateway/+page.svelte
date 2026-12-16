@@ -155,11 +155,13 @@
       <button class="btn btn--primary wide" data-testid="gw-start" on:click={() => client?.startPairing()}>Connect with AUTHENTIC</button>
     {/if}
 
-    <ol class="steps">
-      <li class:now={step === 1}>On your iPhone, open <b>Diro › Wireless Gateway</b> and turn it on.</li>
-      <li class:now={step === 2}>Scan the code with the <b>AUTHENTIC</b> app and approve with Face ID.</li>
-      <li class:now={step === 3}>Your bank opens here, through your iPhone. Files go directly between the two.</li>
-    </ol>
+    {#if !blocked}
+      <ol class="steps">
+        <li class:now={step === 1}>On your iPhone, open <b>Diro › Wireless Gateway</b> and turn it on.</li>
+        <li class:now={step === 2}>Scan the code with the <b>AUTHENTIC</b> app and approve with Face ID.</li>
+        <li class:now={step === 3}>Your bank opens here, through your iPhone. Files go directly between the two.</li>
+      </ol>
+    {/if}
 
     <p class="fine">
       Files and the connection never pass through our servers: they go straight from your iPhone to this computer, encrypted.

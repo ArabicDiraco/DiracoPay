@@ -113,6 +113,8 @@ export interface PairingRecord {
   browser: BrowserInfo;
   cb: { gateway: string | null; browser: string | null };
   fingerprints: { gateway: string | null; browser: string | null };
+  /** Id of the phone's latest WebRTC offer; an answer to an older offer is refused. */
+  offerId: string | null;
   lastBrowserBeatAt: number;
   browserChannel: 'none' | 'connecting' | 'open' | 'closed';
   connectStartedAt: number | null;
@@ -154,8 +156,13 @@ export interface HubDeps {
     get(id: string): Promise<LoginState>;
     /** Verifies signature, client, request id and code; returns the verified login or throws. */
     verify(state: LoginState, pending: { id: string; code: string }): { subject: string; email?: string | null };
-    /** Flags the AUTHENTIC account that decided this request (after a block). */
-    report(loginRequestId: string, reason: string, reference: string): Promise<void>;
+    /**
+     * Flags the AUTHENTIC account that decided this request (after a block): until `until`, or until
+     * cleared, that person can't approve Diraco Pay payments in AUTHENTIC.
+     */
+    report(loginRequestId: string, flag: { reason: string; reference: string; until: string }): Promise<void>;
+    /** Lifts Diraco Pay's flags on this AUTHENTIC subject (once the bank says the block is over). */
+    clear(subject: string): Promise<void>;
   };
   audit(type: string, data: Record<string, unknown>): void;
 }
@@ -175,6 +182,7 @@ const newId = (prefix: string) => `${prefix}_${randomBytes(16).toString('base64u
 const hashSecret = (secret: string) => createHash('sha256').update(secret).digest();
 
 const SDP_MAX = 16 * 1024;
+const OFFER_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
 function fingerprintOf(sdp: string): string | null {
   const m = /^a=fingerprint:([A-Za-z0-9-]+) ([0-9A-Fa-f:]+)\s*$/m.exec(sdp);
@@ -233,6 +241,8 @@ export class GatewayHub {
     if (security.state !== 'ok') {
       throw new GatewayError(423, security.state, security.state === 'locked' ? 'Wireless is locked for now.' : 'Wireless is blocked.', security);
     }
+    // The bank says Wireless is allowed again, so any block (and its AUTHENTIC flag) is over.
+    void this.deps.authentic.clear(user.id).catch(() => undefined);
     if (!input.status.localNetwork) {
       throw new GatewayError(412, 'local_network_off', 'Turn on Local Network for Diro in Settings › Privacy & Security › Local Network.');
     }
@@ -309,18 +319,20 @@ export class GatewayHub {
     return g.mailbox.wait(after, GATEWAY_LIMITS.longPollMs, signal);
   }
 
-  gatewaySignal(id: string, user: PayUser, input: { pairingId: string; kind: 'offer' | 'bye'; sdp?: string }) {
+  gatewaySignal(id: string, user: PayUser, input: { pairingId: string; kind: 'offer' | 'bye'; sdp?: string; offerId?: string }) {
     const g = this.ownGateway(id, user);
     const p = this.pairings.get(input.pairingId);
     if (!p || p.gatewayId !== g.id || p.state === 'ended') throw new GatewayError(409, 'pairing_gone');
     if (input.kind === 'offer') {
       if (typeof input.sdp !== 'string' || input.sdp.length > SDP_MAX) throw new GatewayError(400, 'bad_sdp');
+      if (!OFFER_ID.test(input.offerId ?? '')) throw new GatewayError(400, 'bad_offer_id');
       p.fingerprints.gateway = fingerprintOf(input.sdp);
       p.cb = { gateway: null, browser: null };
+      p.offerId = input.offerId!;
       g.channel = 'connecting';
-      p.mailbox.push('signal', { kind: 'offer', sdp: input.sdp });
+      p.mailbox.push('signal', { kind: 'offer', sdp: input.sdp, offerId: p.offerId });
     } else {
-      p.mailbox.push('signal', { kind: 'bye' });
+      p.mailbox.push('signal', { kind: 'bye', offerId: p.offerId });
     }
   }
 
@@ -369,6 +381,7 @@ export class GatewayHub {
       browser: { name: browser.name.slice(0, 80), ip: browser.ip.slice(0, 64), userAgent: browser.userAgent.slice(0, 300) },
       cb: { gateway: null, browser: null },
       fingerprints: { gateway: null, browser: null },
+      offerId: null,
       lastBrowserBeatAt: now,
       browserChannel: 'none',
       connectStartedAt: null,
@@ -495,16 +508,19 @@ export class GatewayHub {
     return loop();
   }
 
-  browserSignal(p: PairingRecord, input: { kind: 'answer' | 'bye'; sdp?: string }) {
+  browserSignal(p: PairingRecord, input: { kind: 'answer' | 'bye'; sdp?: string; offerId?: string }) {
     const g = p.gatewayId ? this.gateways.get(p.gatewayId) : null;
     if (!g || p.state === 'ended') throw new GatewayError(409, 'pairing_gone');
     if (input.kind === 'answer') {
       if (typeof input.sdp !== 'string' || input.sdp.length > SDP_MAX) throw new GatewayError(400, 'bad_sdp');
+      // Two offers can cross (a reload asks for a new connection while one is under way): only the
+      // newest one is answered.
+      if (!p.offerId || input.offerId !== p.offerId) throw new GatewayError(409, 'stale_offer');
       p.fingerprints.browser = fingerprintOf(input.sdp);
       p.browserChannel = 'connecting';
-      g.mailbox.push('signal', { pairingId: p.id, kind: 'answer', sdp: input.sdp });
+      g.mailbox.push('signal', { pairingId: p.id, kind: 'answer', sdp: input.sdp, offerId: p.offerId });
     } else {
-      g.mailbox.push('signal', { pairingId: p.id, kind: 'bye' });
+      g.mailbox.push('signal', { pairingId: p.id, kind: 'bye', offerId: p.offerId });
     }
   }
 
@@ -603,7 +619,9 @@ export class GatewayHub {
     if (result?.security.state === 'blocked') {
       this.note(userId, 'blocked', `Wireless blocked; fraud case ${result.security.caseRef}`);
       if (result.newlyBlocked) {
-        await this.deps.authentic.report(p.login.id, kind, result.security.caseRef).catch(() => undefined);
+        await this.deps.authentic
+          .report(p.login.id, { reason: 'wireless_blocked', reference: result.security.caseRef, until: result.security.endsAt })
+          .catch(() => undefined);
         // Every pairing of this person ends; the phone's gateway stops.
         for (const other of this.pairings.values()) if (other.userId === userId && other.state !== 'ended') this.endPairing(other, 'blocked');
         const g = this.gatewayOf(userId);

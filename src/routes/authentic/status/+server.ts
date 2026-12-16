@@ -11,6 +11,7 @@ import {
   verifyLoginApproval
 } from '$lib/server/authenticAuth';
 import { startAuthenticSession } from '$lib/server/session';
+import { liftAuthenticFlagIfReleased } from '$lib/server/gateway';
 
 const HEADERS = {
   'cache-control': 'no-store',
@@ -59,6 +60,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
     }
 
     startAuthenticSession(cookies, verified);
+    liftAuthenticFlagIfReleased({ id: verified.subject, email: verified.email });
     console.info(`[authentic/status] login approved method=authentic channel=${verified.channel}`);
 
     return json(

@@ -204,7 +204,11 @@ export class GatewayClient {
         if (this.networkLost) void this.endAfterNetworkLoss();
       });
       window.addEventListener('offline', () => this.loseNetwork());
-      window.addEventListener('pagehide', () => this.session?.channelClosed());
+      window.addEventListener('pagehide', () => {
+        // Leaving or reloading: the next page asks for a new connection itself.
+        this.unloading = true;
+        this.session?.channelClosed();
+      });
     }
   }
 
@@ -214,6 +218,7 @@ export class GatewayClient {
    * back this pairing is ended so the person connects again with a fresh AUTHENTIC approval.
    */
   private networkLost = false;
+  private unloading = false;
 
   private loseNetwork() {
     if (!this.isPaired()) {
@@ -245,7 +250,7 @@ export class GatewayClient {
   }
 
   /** Called when the pairing ends while the bank is open. */
-  whenEnded(cb: (reason: string) => void) {
+  whenEnded(cb: ((reason: string) => void) | null) {
     this.onEnded = cb;
   }
 
@@ -465,7 +470,8 @@ export class GatewayClient {
       this.patch({ channel: 'closed' });
       return;
     }
-    if (data.kind !== 'offer' || typeof data.sdp !== 'string') return;
+    if (data.kind !== 'offer' || typeof data.sdp !== 'string' || typeof data.offerId !== 'string') return;
+    const offerId = data.offerId;
     this.teardownPeer();
     const pc = new RTCPeerConnection({ iceServers: [] });
     this.pc = pc;
@@ -481,7 +487,12 @@ export class GatewayClient {
     await pc.setLocalDescription(await pc.createAnswer());
     await waitForIce(pc);
     if (pc !== this.pc || !pc.localDescription) return;
-    await api('signal', { method: 'POST', body: JSON.stringify({ kind: 'answer', sdp: pc.localDescription.sdp }) });
+    // A newer offer may have replaced this one meanwhile: the server then refuses this answer.
+    await api('signal', { method: 'POST', body: JSON.stringify({ kind: 'answer', sdp: pc.localDescription.sdp, offerId }) }).catch(
+      (err: { status?: number }) => {
+        if (err.status !== 409) throw err;
+      }
+    );
   }
 
   private attachChannel(pc: RTCPeerConnection, dc: RTCDataChannel) {
@@ -560,7 +571,7 @@ export class GatewayClient {
         this.patch({ channel: 'closed', sas: e.security ? null : this.snapshot.sas });
         if (e.security) {
           await api('report', { method: 'POST', body: '{}' }).catch(() => undefined);
-        } else if (this.snapshot.connectedAt && !e.byPeer) {
+        } else if (this.snapshot.connectedAt && !e.byPeer && !this.unloading) {
           // Short drop while the bank is open: ask the phone for a new connection (20 s grace).
           this.patch({ phase: 'reconnecting' });
           await api('reconnect', { method: 'POST', body: '{}' }).catch(() => undefined);

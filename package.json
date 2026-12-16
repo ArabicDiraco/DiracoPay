@@ -9,7 +9,8 @@
     "preview": "vite preview --port 3003",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "e2e:wireless": "node e2e/wireless-gateway.e2e.mjs"
   },
   "dependencies": {
     "@authic/dotcode": "file:./vendor/authic-dotcode",

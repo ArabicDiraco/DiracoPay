@@ -12,6 +12,7 @@ function setup() {
   const security = new MemorySecurityStore(clock.now);
   const logins = new Map<string, LoginState>();
   const report = vi.fn(async () => undefined);
+  const clear = vi.fn(async () => undefined);
   const deps: HubDeps = {
     now: clock.now,
     security: {
@@ -24,7 +25,8 @@ function setup() {
         if (!state.result?.subject) throw new Error('bad');
         return { subject: state.result.subject, email: state.result.email ?? null };
       },
-      report
+      report,
+      clear
     },
     audit: () => undefined
   };
@@ -32,7 +34,7 @@ function setup() {
   const browser = { name: 'Chrome on macOS', ip: '192.168.1.20', userAgent: 'test' };
   const pair = (loginId = 'lr-1') => hub.createPairing(browser, { id: loginId, code: 'K7Q4M2', expiresAt: t + 120_000 });
   const approve = (loginId: string, subject = 'subj-1') => logins.set(loginId, { status: 'approved', result: { subject, email: `${subject}@example.com` } });
-  return { hub, clock, security, logins, report, pair, approve };
+  return { hub, clock, security, logins, report, clear, pair, approve };
 }
 
 async function connect(s: ReturnType<typeof setup>, loginId = 'lr-1') {
@@ -59,10 +61,20 @@ describe('GatewayHub', () => {
     const pairEvent = gateway.mailbox.since(0).find((m) => m.type === 'pair');
     expect(pairEvent?.data).toMatchObject({ pairingId: pairing.id, attempt: 'new' });
 
-    s.hub.gatewaySignal(gateway.id, user(), { pairingId: pairing.id, kind: 'offer', sdp: 'v=0\r\na=fingerprint:sha-256 AA:BB\r\n' });
-    expect(pairing.mailbox.since(0).some((m) => m.type === 'signal' && m.data.kind === 'offer')).toBe(true);
-    s.hub.browserSignal(pairing, { kind: 'answer', sdp: 'v=0\r\na=fingerprint:sha-256 CC:DD\r\n' });
-    expect(gateway.mailbox.since(0).some((m) => m.type === 'signal' && m.data.kind === 'answer')).toBe(true);
+    const sdp = (fp: string) => `v=0\r\na=fingerprint:sha-256 ${fp}\r\n`;
+    expect(() => s.hub.gatewaySignal(gateway.id, user(), { pairingId: pairing.id, kind: 'offer', sdp: sdp('AA:BB') })).toThrow(/bad_offer_id/);
+    s.hub.gatewaySignal(gateway.id, user(), { pairingId: pairing.id, kind: 'offer', sdp: sdp('AA:BB'), offerId: 'offer-one-0000001' });
+    // A second offer (the page reloaded meanwhile) replaces the first: an answer to the first is refused.
+    s.hub.gatewaySignal(gateway.id, user(), { pairingId: pairing.id, kind: 'offer', sdp: sdp('AA:BC'), offerId: 'offer-two-0000002' });
+    expect(pairing.mailbox.since(0).filter((m) => m.type === 'signal' && m.data.kind === 'offer').map((m) => m.data.offerId)).toEqual([
+      'offer-one-0000001',
+      'offer-two-0000002'
+    ]);
+    expect(() => s.hub.browserSignal(pairing, { kind: 'answer', sdp: sdp('CC:DD'), offerId: 'offer-one-0000001' })).toThrow(/stale_offer/);
+    expect(() => s.hub.browserSignal(pairing, { kind: 'answer', sdp: sdp('CC:DD') })).toThrow(/stale_offer/);
+    s.hub.browserSignal(pairing, { kind: 'answer', sdp: sdp('CC:DD'), offerId: 'offer-two-0000002' });
+    const answers = gateway.mailbox.since(0).filter((m) => m.type === 'signal' && m.data.kind === 'answer');
+    expect(answers.map((m) => m.data.offerId)).toEqual(['offer-two-0000002']);
 
     expect(s.hub.gate(user(), cookie).ok).toBe(false);
     const cb = 'x'.repeat(43);
@@ -135,9 +147,21 @@ describe('GatewayHub', () => {
     const second = await connect(s, 'lr-b');
     await s.hub.gatewayReport(second.gateway.id, user(), { pairingId: second.pairing.id, kind: 'not_me' });
     expect(second.pairing).toMatchObject({ state: 'ended', endReason: 'not_me', security: { state: 'blocked' } });
-    expect(s.report).toHaveBeenCalledWith('lr-b', 'not_me', expect.stringMatching(/^FC-\d{8}-[A-Z2-9]{5}$/));
+    expect(s.report).toHaveBeenCalledWith('lr-b', {
+      reason: 'wireless_blocked',
+      reference: expect.stringMatching(/^FC-\d{8}-[A-Z2-9]{5}$/),
+      until: (second.pairing.security as { endsAt: string }).endsAt
+    });
     expect(s.hub.gateways.size).toBe(0);
+    const clearsBefore = s.clear.mock.calls.length;
     await expect(s.hub.startGateway(user(), { deviceName: 'x', appVersion: '1', status: OK_STATUS })).rejects.toMatchObject({ code: 'blocked' });
+    expect(s.clear.mock.calls.length).toBe(clearsBefore);
+
+    // Once the fraud desk has released the person, the next start lifts the AUTHENTIC flag.
+    s.clock.advance(HOLD_MIN_MS + 1000);
+    expect(s.security.release('subj-1')).toBe(true);
+    await s.hub.startGateway(user(), { deviceName: 'x', appVersion: '1', status: OK_STATUS });
+    expect(s.clear).toHaveBeenLastCalledWith('subj-1');
   });
 
   it('counts a decline in AUTHENTIC when AUTHENTIC says who declined', async () => {

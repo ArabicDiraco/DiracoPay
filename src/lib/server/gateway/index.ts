@@ -7,14 +7,7 @@
  *   bank backend, without tokens, SDP or file contents.
  */
 import type { LoginRequestState } from '@authic/login-server';
-import {
-  authenticBaseUrl,
-  authenticClient,
-  authenticClientId,
-  authenticClientSecret,
-  isAuthenticConfigured,
-  verifyLoginApproval
-} from '$lib/server/authenticAuth';
+import { authenticClient, isAuthenticConfigured, verifyLoginApproval } from '$lib/server/authenticAuth';
 import { backend } from '$lib/server/store';
 import { GatewayHub, type HubDeps } from './hub';
 import { MemorySecurityStore, type FailureResult, type WaveSecurity } from './policy';
@@ -60,16 +53,34 @@ export async function securityState(user: { id: string; email?: string | null })
   return waveApi<WaveSecurity>(`status?centralUserId=${encodeURIComponent(user.id)}`);
 }
 
-async function reportToAuthentic(loginRequestId: string, reason: string, reference: string) {
+async function reportToAuthentic(loginRequestId: string, flag: { reason: string; reference: string; until: string }) {
   if (!isAuthenticConfigured()) return;
-  const basic = Buffer.from(`${authenticClientId()}:${authenticClientSecret()}`).toString('base64');
-  const res = await fetch(`${authenticBaseUrl()}/v1/login-requests/${encodeURIComponent(loginRequestId)}/report`, {
-    method: 'POST',
-    headers: { authorization: `Basic ${basic}`, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ reason, reference }),
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  if (!res.ok) console.error(`[wave] AUTHENTIC report failed: ${res.status}`);
+  try {
+    await authenticClient().reportLoginRequest(loginRequestId, flag);
+  } catch (err) {
+    console.error(`[wave] AUTHENTIC report failed: ${(err as { code?: string; status?: number }).code ?? (err as Error).message}`);
+  }
+}
+
+async function clearAuthenticFlags(subject: string) {
+  if (!isAuthenticConfigured()) return;
+  try {
+    const { cleared } = await authenticClient().clearFlags(subject);
+    if (cleared) audit('authentic_flag_cleared', { userId: subject, cleared });
+  } catch (err) {
+    console.error(`[wave] AUTHENTIC clear failed: ${(err as { code?: string; status?: number }).code ?? (err as Error).message}`);
+  }
+}
+
+/**
+ * After a sign-in: if the bank no longer blocks this person (the fraud desk released them, or the
+ * 30 days are over), lift Diraco Pay's flag in AUTHENTIC so they can approve payments again.
+ * Runs in the background; a failure only means the flag lasts until the next try or its own end.
+ */
+export function liftAuthenticFlagIfReleased(user: { id: string; email?: string | null }) {
+  void securityState(user)
+    .then((security) => (security.state === 'blocked' ? undefined : clearAuthenticFlags(user.id)))
+    .catch(() => undefined);
 }
 
 const deps: HubDeps = {
@@ -101,7 +112,8 @@ const deps: HubDeps = {
         expiresAt: Date.now() + 60_000,
         code: pending.code
       }),
-    report: reportToAuthentic
+    report: reportToAuthentic,
+    clear: clearAuthenticFlags
   },
   audit
 };

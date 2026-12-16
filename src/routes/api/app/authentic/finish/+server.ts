@@ -9,6 +9,7 @@ import {
   verifyLoginApproval
 } from '$lib/server/authenticAuth';
 import { issueAppSessionToken } from '$lib/server/session';
+import { liftAuthenticFlagIfReleased } from '$lib/server/gateway';
 
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
@@ -52,6 +53,7 @@ export const POST: RequestHandler = async ({ request }) => {
       return json({ status: 'expired' }, { status: 404, headers: HEADERS });
     }
     const session = issueAppSessionToken(verified);
+    liftAuthenticFlagIfReleased({ id: verified.subject, email: verified.email });
     return json(
       {
         status: 'approved',
