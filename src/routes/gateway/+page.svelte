@@ -20,6 +20,7 @@
     phone_offline: 'Your iPhone went offline, so your bank closed here. Check the network on your iPhone and connect again.',
     browser_gone: 'This page was away for too long, so your bank closed. Connect again.',
     connection_lost: 'The connection to your iPhone was lost, so your bank closed. Connect again.',
+    network_lost: 'Your network dropped, so your bank closed here for your safety. Connect again.',
     stopped: 'Wireless Gateway was turned off on your iPhone.',
     signed_out: 'You disconnected this browser.',
     not_me: '“This wasn’t me” was tapped on your iPhone, so this browser was disconnected.',

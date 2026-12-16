@@ -60,6 +60,7 @@ export type EndReason =
   | 'phone_offline'
   | 'browser_gone'
   | 'connection_lost'
+  | 'network_lost'
   | 'stopped'
   | 'signed_out'
   | 'not_me'
@@ -541,7 +542,7 @@ export class GatewayHub {
     return this.publicState(p);
   }
 
-  browserEnd(p: PairingRecord, reason: 'cancelled' | 'signed_out' = 'cancelled') {
+  browserEnd(p: PairingRecord, reason: 'cancelled' | 'signed_out' | 'network_lost' = 'cancelled') {
     if (p.state !== 'ended') this.endPairing(p, reason);
   }
 

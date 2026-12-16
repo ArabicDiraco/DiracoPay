@@ -118,7 +118,7 @@ export const POST: RequestHandler = async (event) => {
         const b = await body(event);
         const p = hub.pairingFor(cookies.get(PAIR_COOKIE));
         const signOut = b.reason === 'signed_out';
-        if (p) hub.browserEnd(p, signOut ? 'signed_out' : 'cancelled');
+        if (p) hub.browserEnd(p, signOut ? 'signed_out' : b.reason === 'network_lost' ? 'network_lost' : 'cancelled');
         cookies.delete(PAIR_COOKIE, { path: '/', secure: secureCookies() });
         if (signOut) endSession(cookies);
         return json({ ok: true }, { headers: NO_STORE });

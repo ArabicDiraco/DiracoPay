@@ -199,10 +199,40 @@ export class GatewayClient {
   constructor() {
     this.state.subscribe((s) => (this.snapshot = s));
     if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => this.patch({ online: true }));
-      window.addEventListener('offline', () => this.patch({ online: false, phase: this.isPaired() ? 'offline' : this.snapshot.phase }));
+      window.addEventListener('online', () => {
+        this.patch({ online: true });
+        if (this.networkLost) void this.endAfterNetworkLoss();
+      });
+      window.addEventListener('offline', () => this.loseNetwork());
       window.addEventListener('pagehide', () => this.session?.channelClosed());
     }
+  }
+
+  /**
+   * The network of this computer dropped while paired. Nothing is trusted after that: the channel to
+   * the phone closes, the bank is hidden ("Your network isn't working"), and when the network is
+   * back this pairing is ended so the person connects again with a fresh AUTHENTIC approval.
+   */
+  private networkLost = false;
+
+  private loseNetwork() {
+    if (!this.isPaired()) {
+      this.patch({ online: false });
+      return;
+    }
+    this.networkLost = true;
+    this.teardownPeer();
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = null;
+    this.patch({ online: false, phase: 'offline', channel: 'closed', message: 'Your network isn’t working.' });
+  }
+
+  private async endAfterNetworkLoss() {
+    if (!this.networkLost) return;
+    this.networkLost = false;
+    await api('end', { method: 'POST', body: JSON.stringify({ reason: 'network_lost' }) }).catch(() => undefined);
+    this.patch({ endReason: 'network_lost' });
+    this.finish('network_lost');
   }
 
   get current(): ClientState {
@@ -253,6 +283,9 @@ export class GatewayClient {
     if (this.polling) return this.isPaired();
     try {
       const res = await api<{ state: ServerState; cursor: number }>('state', { method: 'GET' });
+      // A code that was on screen before the reload is not shown again: the page asks for a new one
+      // (the pair endpoint ends the old pairing).
+      if (res.state.state === 'authenticating') return false;
       // Only events from now on: older offers belong to connections that are gone.
       this.cursor = res.cursor;
       this.patch({ pairingId: res.state.pairingId });
@@ -329,6 +362,10 @@ export class GatewayClient {
         if (!res.ok) throw new Error(`http_${res.status}`);
         const body = (await res.json()) as { events: { seq: number; type: string; data: Record<string, unknown> }[]; cursor: number; state: ServerState };
         failures = 0;
+        if (this.networkLost) {
+          await this.endAfterNetworkLoss();
+          return;
+        }
         if (!this.snapshot.online) this.patch({ online: true });
         for (const ev of body.events) {
           this.cursor = Math.max(this.cursor, ev.seq);
@@ -340,7 +377,10 @@ export class GatewayClient {
       } catch (err) {
         if (ctrl.signal.aborted) return;
         failures++;
-        if (failures >= 3) this.patch({ online: false, phase: this.isPaired() ? 'offline' : this.snapshot.phase, message: 'Your network isn’t working.' });
+        if (failures >= 3) {
+          if (this.isPaired()) this.loseNetwork();
+          else this.patch({ online: false, message: 'Your network isn’t working.' });
+        }
         await new Promise((r) => setTimeout(r, Math.min(5000, 500 * failures)));
       }
     }

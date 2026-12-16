@@ -45,7 +45,49 @@
   <button class="end" on:click={() => client?.signOut()}>Disconnect</button>
 </div>
 
+{#if s?.phase === 'offline'}
+  <div class="gw-offline" role="alertdialog" aria-modal="true" aria-labelledby="gw-offline-title" data-testid="gw-offline-screen">
+    <div class="box">
+      <span class="icon" aria-hidden="true">!</span>
+      <h2 id="gw-offline-title">Your network isn’t working</h2>
+      <p>Your bank is hidden on this computer. When the network is back, connect your iPhone again — nothing continues on its own.</p>
+    </div>
+  </div>
+{/if}
+
 <style>
+  .gw-offline {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+    background: #ffffff;
+  }
+  .gw-offline .box {
+    max-width: 26rem;
+    text-align: center;
+  }
+  .gw-offline .icon {
+    display: inline-grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--ad-fill);
+    color: var(--ad-error);
+    font-weight: 700;
+    font-size: 1.25rem;
+  }
+  .gw-offline h2 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1.375rem;
+  }
+  .gw-offline p {
+    margin: 0;
+    color: var(--ad-muted);
+  }
   .gw-bar {
     display: flex;
     align-items: center;
