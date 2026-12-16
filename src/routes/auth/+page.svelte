@@ -47,7 +47,7 @@
     });
   }
 
-  const WIDGET_SRC = '/authentic-login.js?v=4';
+  const WIDGET_SRC = '/authentic-login.js?v=5';
 
   onMount(() => {
     if (!data.authenticConfigured) return;
@@ -153,13 +153,40 @@
 
 <style>
   .steps {
-    margin: 1.5rem auto 0;
+    list-style: none;
+    counter-reset: step;
+    margin: 2rem auto 0;
+    padding: 1.25rem 1.25rem 0.25rem;
     max-width: 22rem;
-    padding-inline-start: 1.25rem;
     text-align: start;
     font-size: 0.9375rem;
-    line-height: 1.6;
+    line-height: 1.5;
     color: var(--ad-muted);
+    background: #f6f7f9;
+    border-radius: 1rem;
+  }
+
+  .steps li {
+    counter-increment: step;
+    position: relative;
+    padding-inline-start: 2.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: #ffffff;
+    color: var(--ad-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
   }
 
   .login-wrap {
@@ -211,7 +238,8 @@
   .authentic-slot {
     margin: 0 auto;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
   }
 
   .authentic-slot :global(.authentic) {

@@ -42,7 +42,7 @@
     });
   }
 
-  const WIDGET_SRC = '/authentic-login.js?v=4';
+  const WIDGET_SRC = '/authentic-login.js?v=5';
 
   onMount(() => {
     const loaded = (window as unknown as { AuthenticLogin?: AuthenticGlobal & { version?: string } }).AuthenticLogin;

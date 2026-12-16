@@ -15,19 +15,24 @@
   'use strict';
 
   var CSS = '' +
-    '.authentic{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Arial,sans-serif;color:#171717;max-width:340px}' +
+    '.authentic{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Arial,sans-serif;color:#171717;max-width:340px;display:flex;flex-direction:column;align-items:center;text-align:center}' +
     '.authentic *{box-sizing:border-box}' +
-    '.authentic-btn{width:100%;height:48px;border:0;border-radius:10px;background:#112E40;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}' +
+    '.authentic-btn{width:100%;height:48px;border:0;border-radius:12px;background:#112E40;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}' +
     '.authentic-btn:hover{background:#0d2433}.authentic-btn:focus-visible{outline:3px solid #00C985;outline-offset:2px}.authentic-btn[disabled]{opacity:.6;cursor:default}' +
-    '.authentic-btn.outline{background:#fff;color:#171717;border:1px solid #E9EBEF;margin-top:10px}' +
+    '.authentic-btn.outline{background:#F3F4F6;color:#171717;border:0;margin-top:10px}.authentic-btn.outline:hover{background:#E9EBEF}' +
     '.authentic-mark{width:24px;height:24px;border-radius:6px;display:block;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.16)}' +
-    '.authentic-card{border:0;border-radius:14px;padding:8px 0 4px;text-align:center;background:#fff}' +
-    '.authentic-qr{width:240px;height:240px;margin:4px auto 12px;display:block;image-rendering:auto}' +
-    '.authentic-code{font-size:26px;font-weight:700;letter-spacing:2px;color:#112E40;font-variant-numeric:tabular-nums;margin:6px 0}' +
-    '.authentic-s{font-size:13px;color:#858B95;line-height:1.45}.authentic-ok{color:#00794F}.authentic-err{color:#D92D4A}' +
-    '.authentic-cancel{margin-top:12px;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:#1E4FA0;cursor:pointer}' +
-    '.authentic-title{font-size:16px;font-weight:600;margin:0 0 6px}' +
-    '.authentic-app{margin-top:16px}.authentic-app .authentic-s{margin:0 0 8px}';
+    '.authentic-card{width:100%;border:0;padding:4px 0 0;text-align:center;background:#fff;display:flex;flex-direction:column;align-items:center}' +
+    '.authentic-ring{width:268px;height:268px;border-radius:50%;padding:12px;margin:6px auto 18px;border:2px dashed transparent;transition:border-color .3s}' +
+    '.authentic-card.is-claimed .authentic-ring{border:2px dashed #00C985}' +
+    '.authentic-qr{width:240px;height:240px;display:block;image-rendering:auto}' +
+    '.authentic-code{display:inline-block;font-size:26px;font-weight:700;letter-spacing:3px;color:#112E40;font-variant-numeric:tabular-nums;margin:8px 0 6px;padding:8px 18px;border-radius:12px;background:#F3F4F6;border:2px solid transparent;transition:border-color .3s,background .3s}' +
+    '.authentic-card.is-claimed .authentic-code{background:#fff;border-color:#00C985}' +
+    '.authentic-s{font-size:13px;color:#858B95;line-height:1.45;margin:0}.authentic-ok{color:#00794F}.authentic-err{color:#D92D4A}' +
+    '.authentic-claimed{margin-top:6px;font-weight:600}' +
+    '.authentic-cancel{margin-top:14px;padding:8px 16px;border:0;border-radius:10px;background:none;font:inherit;font-size:15px;font-weight:600;color:#1E4FA0;cursor:pointer}' +
+    '.authentic-cancel:hover{background:#F3F4F6}.authentic-cancel:focus-visible{outline:3px solid #00C985;outline-offset:2px}' +
+    '.authentic-title{font-size:16px;font-weight:600;margin:0 0 4px}' +
+    '.authentic-app{width:100%;margin-top:18px}.authentic-app .authentic-s{margin:0 0 8px}';
 
   function injectCss() {
     var existing = document.getElementById('authentic-login-css');
@@ -120,12 +125,14 @@
       var c = el('div', 'authentic-card');
       if (ch === 'qr') {
         c.appendChild(el('p', 'authentic-title', 'Scan with the AUTHENTIC app'));
+        var ring = el('div', 'authentic-ring');
         var img = el('img', 'authentic-qr');
         // As an <img>, the SVG can't run script. Prefer the round Dot Code v3 SVG when present.
         var codeSvg = req.dotCodeSvg || req.qrSvg;
         img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(codeSvg)));
         img.alt = 'AUTHENTIC Dot Code to log in';
-        c.appendChild(img);
+        ring.appendChild(img);
+        c.appendChild(ring);
       } else {
         c.appendChild(el('p', 'authentic-title', 'Approve in the AUTHENTIC app'));
       }
@@ -178,8 +185,10 @@
             message('Code expired', 'Start again to get a new code.', '', true);
           } else {
             if (s.status === 'claimed' && !root.querySelector('.authentic-claimed')) {
-              var p = el('p', 'authentic-s authentic-claimed authentic-ok', 'Opened on your phone. Waiting for approval…');
-              root.querySelector('.authentic-card').appendChild(p);
+              var p = el('p', 'authentic-s authentic-claimed authentic-ok', 'Scanned. Check the code on your phone, then approve.');
+              var card = root.querySelector('.authentic-card');
+              card.classList.add('is-claimed');
+              card.appendChild(p);
             }
             timer = setTimeout(poll, o.pollMs);
           }
