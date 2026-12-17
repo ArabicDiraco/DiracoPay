@@ -8,7 +8,7 @@
 | Server hub, policy, routes | `src/lib/server/gateway/`, `src/routes/api/gateway/[action]`, `src/routes/api/app/gateway/[action]` |
 | Web page | `src/routes/gateway/` (pairing, files, devices, Security Center, diagnostics) |
 | Bank gate | the dashboard redirects to `/gateway` unless this browser has an active pairing |
-| Bank backend | `backend/` wireless lockout, security hold, fraud cases, read-only web tokens |
+| Bank backend | ArabicDiraco API: wireless lockout, security hold, fraud cases, read-only web tokens |
 | iOS | Diro `Packages/DiracoKit/Sources/DiracoWave`, `.../DiracoWaveRTC`, `Diro/Bank/WirelessGatewayViewController.swift` |
 
 ## Tests
@@ -17,7 +17,7 @@
 |---|---|---|
 | Diraco Pay unit | `pnpm test` | DWP/1 vectors, sessions, replay, bad MACs, transfers, resume, hub states, timeouts, lockout |
 | Diraco Pay end to end | `node e2e/wireless-gateway.e2e.mjs` (see below) | pairing, same code, files both ways with SHA-256, reload, phone loss, network loss, waiting phone, lock, block, AUTHENTIC flag |
-| Bank backend | `dotnet test` in `backend/` | lockout, hold, fraud case, read-only tokens |
+| Bank backend | `dotnet test` in the ArabicDiraco repository | lockout, hold, fraud case, read-only tokens |
 | iOS package | `swift test` in Diro `Packages/DiracoKit` | the same vectors, gateway state machine (19 cases), API client, connectivity |
 | iOS app | Diro CI (`.github/workflows/ios.yml`, macOS) | build for the simulator, strings lint, screenshots |
 

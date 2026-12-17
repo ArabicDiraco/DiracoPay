@@ -6,7 +6,7 @@ import type { BankAccount, BankActivity, BankCard, BankCustomer, BankMembership,
   BankMember, BankPaymentLink, BankSales, BankLinkPayment, PublicLink, LinkReceipt, BillingOverview, BillingPlan, BillingQuote } from '$lib/bank';
 
 /**
- * Banking for the signed-in payer, through the Diraco Pay backend (`backend/`, /api/v1/banking).
+ * Banking for the signed-in payer, through the ArabicDiraco API (repository ArabicDiraco/ArabicDiraco, /api/v1/banking).
  *
  * The payer signs in at auth.diraco.com. This server then asks the backend for a short-lived banking token for that
  * central account (POST /api/v1/diraco-pay/session, with the server-side DIRACO_PAY_API_KEY) and keeps it in memory on

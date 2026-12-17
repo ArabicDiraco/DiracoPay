@@ -66,7 +66,7 @@ export const POST: RequestHandler = async ({ request, cookies, url, getClientAdd
   try {
     const created = await authenticClient().createLoginRequest({
       channel,
-      returnUrl: channel === 'app' ? authenticReturnUrl() : undefined,
+      returnUrl: channel === 'app' ? authenticReturnUrl(url) : undefined,
       requester: { ip, userAgent }
     });
 

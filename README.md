@@ -1,6 +1,6 @@
 # Diraco Pay
 
-Diraco Pay, meant for **pay.diraco.com**: the Diraco banking app (accounts, card, crypto wallets for USDC, BTC and ETH, send and receive, exchange) and the place to pay DIRACO invoices. SvelteKit, in the Arabic Diraco house style. Everything banking runs on the backend in `backend/`, **in the sandbox**: no real money or crypto moves.
+Diraco Pay, on **diraco.com** and **diraco.ae**: the Diraco banking app (accounts, card, crypto wallets for USDC, BTC and ETH, send and receive, exchange) and the place to pay DIRACO invoices. SvelteKit, in the Arabic Diraco house style. Everything banking runs on the ArabicDiraco API ([ArabicDiraco/ArabicDiraco](https://github.com/ArabicDiraco/ArabicDiraco), api.diraco.com), **in the sandbox**: no real money or crypto moves.
 
 Platform documents: [ARCHITECTURE.md](ARCHITECTURE.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [AUTHENTIC.md](AUTHENTIC.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [SECURITY.md](SECURITY.md) · [COMPLIANCE_REQUIREMENTS.md](COMPLIANCE_REQUIREMENTS.md) · [ROADMAP.md](ROADMAP.md) · [open-source evaluation](docs/integrations/OSS_EVALUATION.md)
 
@@ -49,16 +49,23 @@ Needs, server-side only (see `.env.example`): `AUTH_BASE_URL`, `AUTH_APP_ID` (`d
 
 Write a post in the admin panel under **News** and give it the tag **`diraco-pay`**. Diraco Pay reads published posts from the public news API (the same one diraco.com uses): `GET /api/v1/news?tag=diraco-pay` and `GET /api/v1/news/{slug}`. Set `ARABICDIRACO_API_URL` to that API. No key is needed. When the API cannot be reached, the blog shows "No posts yet" and the home page shows the built-in guides.
 
-## Backend (`backend/`)
+## Managing the site: the ArabicDiraco admin
 
-The complete DIRACO API (.NET) lives in this repository under [`backend/`](backend/README.md), with a Diraco Pay module for receipts. The site talks to it server-side only (`src/lib/server/store.ts`):
+Diraco Pay has no admin of its own any more. Staff manage it in the ArabicDiraco admin (admin.arabicdiraco.com), section **Diraco Pay**: DIRO overview, providers, payments, disputes and webhooks, merchant API keys, ledger and payouts, the authenticator, **Live Chat** and **Website texts** (languages and every text on this site). `/admin` on this website redirects there (`ADMIN_URL`).
+
+- **Website texts:** the fields and the English/Arabic defaults stay in `src/lib/siteContent.ts`. At start the site registers them with the API (`PUT /api/v1/sites/diraco-pay/texts/catalogue`, with `DIRACO_PAY_API_KEY`) and then reads the editors' texts every minute (`GET /api/v1/sites/diraco-pay/texts`). Without the API it shows the built-in texts.
+- **Live Chat:** apps and the iOS SDK keep using `https://diraco.com/api/v1/live-chat/...`; this site passes those requests and the live stream through to the API, where the chats are stored.
+
+## Backend: the ArabicDiraco API
+
+There is one backend for everything: the ArabicDiraco API (.NET), repository [ArabicDiraco/ArabicDiraco](https://github.com/ArabicDiraco/ArabicDiraco), on api.diraco.com. It holds banking, DIRO, the Diraco Pay receipts, Live Chat and this website's texts. The site talks to it server-side only (`src/lib/server/store.ts`, `bank.ts`, `siteContent.ts`):
 
 | Setting (site `.env`) | Effect |
 |---|---|
 | `DIRACO_PAY_API_KEY` empty | The site works on its own: receipts are kept only in a cookie on the payer's browser |
 | `DIRACO_PAY_API_KEY` + `DIRACO_PAY_API_URL` set | Confirming records the receipt in the backend (`POST /api/v1/diraco-pay/receipts`, same draft = same receipt). A signed-in payer sees every receipt of their DIRACO account on any device (My payments, dashboard, search); signed out, only the receipts on this browser |
 
-Use the same key in the backend as `DiracoPay__ServiceKey`. If the backend can't be reached, confirming shows an error (nothing is paid) and lists fall back to this browser's receipts.
+Use the same key in the API as `DiracoPay__ServiceKey`. If the backend can't be reached, confirming shows an error (nothing is paid) and lists fall back to this browser's receipts.
 
 ## Banking (sandbox)
 
@@ -102,7 +109,7 @@ pnpm dev                  # http://localhost:3003
 pnpm test
 pnpm build && node build  # production server
 
-cd backend && docker compose up --build   # backend: Postgres + API on :5000 (see backend/README.md)
+# API: clone ArabicDiraco/ArabicDiraco and run `docker compose up --build` there (Postgres + API on :5000)
 ```
 
 The DIRACO sign-in SDK (`@prysel/sso`) is included in `vendor/prysel-sso` (see its `SOURCE.md`), so this repository installs on its own.

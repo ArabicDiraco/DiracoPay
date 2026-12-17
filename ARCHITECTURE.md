@@ -9,7 +9,7 @@ Diraco Pay is a banking app for personal and business customers (accounts, card,
  Pay site ─ SvelteKit (repository root, src/)
    │  server-side only: X-Diraco-Pay-Key service key, short-lived banking token per payer
    ▼
- DIRACO API ─ .NET 9 (backend/src)                    ┌──────────────────────────────┐
+ DIRACO API ─ .NET 9 (ArabicDiraco)                 ┌──────────────────────────────┐
    ├─ Banking module: customers, accounts, cards,      │ PostgreSQL: DIRACO's database │
    │  transfers, FX, crypto, payment links, team       │ book of record                │
    ├─ BankLedger: double-entry, append-only, holds ────▶│ (ledger guarded by triggers)  │
@@ -28,8 +28,8 @@ Diraco Pay is a banking app for personal and business customers (accounts, card,
 | Part | Where | What it owns |
 |---|---|---|
 | Pay site | `src/` (SvelteKit 2, adapter-node) | Pages, sign-in with auth.diraco.com (PKCE), the encrypted session cookie, server-side calls to the API. Never sees card data or banking secrets in the browser. |
-| DIRACO API | `backend/src/ArabicDiraco.Api` | HTTP API, auth, rate limits, background workers. |
-| Banking module | `backend/src/ArabicDiraco.Application/Banking` | All banking rules. `BankingService` (customers), `BankingOpsService` (operations), `BankTransferEngine` (transfer state machine), `BankLedger` (postings). |
+| DIRACO API | `src/ArabicDiraco.Api` (repository ArabicDiraco/ArabicDiraco) | HTTP API, auth, rate limits, background workers. |
+| Banking module | `src/ArabicDiraco.Application/Banking` (ArabicDiraco) | All banking rules. `BankingService` (customers), `BankingOpsService` (operations), `BankTransferEngine` (transfer state machine), `BankLedger` (postings). |
 | Database | PostgreSQL 16, migrations in `CmsMigrator` | The book of record. Postings are append-only; database guards check sequence, running balance, currency and zero sum at commit. |
 | Payment switch | Hyperswitch, separate service | Card payment processing and refunds for payment links (when switched on). |
 | Second ledger | Formance Ledger v2, separate service | Independent copy of every ledger transaction for finance and audit (when switched on). |
@@ -53,4 +53,4 @@ Diraco Pay is a banking app for personal and business customers (accounts, card,
 - **Integrations are modular and optional.** Each is off by default and switched on with configuration. Without them, link card payments are simulated inside DIRACO and nothing is copied.
 - **Self-hosted.** Hyperswitch and Formance run on DIRACO's own infrastructure next to the API, on a private network.
 
-More detail: [`backend/docs/banking/ARCHITECTURE.md`](backend/docs/banking/ARCHITECTURE.md) (banking module), [`backend/docs/architecture.md`](backend/docs/architecture.md) (platform), [`docs/integrations/OSS_EVALUATION.md`](docs/integrations/OSS_EVALUATION.md) (why these components).
+More detail: [banking module](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/docs/banking/ARCHITECTURE.md), [platform](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/docs/architecture.md), [`docs/integrations/OSS_EVALUATION.md`](docs/integrations/OSS_EVALUATION.md) (why these components).

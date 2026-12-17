@@ -16,7 +16,6 @@ obj/
 .vs/
 App_Data/
 uploads/
-backend/**/cms-install.json
 
 # local screenshots of the app
 .screens/

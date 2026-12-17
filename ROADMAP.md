@@ -1,6 +1,6 @@
 # Diraco Pay: roadmap
 
-Where Diraco Pay stands against the master development prompt, and what comes next. **The platform is not production-ready.** A finished-looking frontend is not a working payment business: the gates in [COMPLIANCE_REQUIREMENTS.md](COMPLIANCE_REQUIREMENTS.md) and [`backend/APPROVAL_REQUIRED.md`](backend/APPROVAL_REQUIRED.md) come first.
+Where Diraco Pay stands against the master development prompt, and what comes next. **The platform is not production-ready.** A finished-looking frontend is not a working payment business: the gates in [COMPLIANCE_REQUIREMENTS.md](COMPLIANCE_REQUIREMENTS.md) and [`APPROVAL_REQUIRED.md`](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/APPROVAL_REQUIRED.md) (ArabicDiraco) come first.
 
 ## Built (sandbox)
 

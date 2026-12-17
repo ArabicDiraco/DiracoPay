@@ -1,6 +1,6 @@
 /**
  * Shared Site Content & Languages schema, default English (en) and Arabic (ar) dictionaries.
- * Everything defined here can be edited live from `/admin?tab=content` and persisted on the server.
+ * Editors change these texts in the ArabicDiraco admin (Diraco Pay → Website texts); see $lib/server/siteContent.
  */
 
 export type SiteDirection = 'ltr' | 'rtl';

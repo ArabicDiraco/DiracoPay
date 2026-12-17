@@ -8,7 +8,7 @@ import {
   type LoginRequestState,
   type VerifiedLogin
 } from '@authic/login-server';
-import { secureCookies, siteUrl } from './centralAuth';
+import { secureCookies, siteUrl, siteUrlFor } from './centralAuth';
 import { isSessionConfigured } from './session';
 import { safeRedirectPath } from './authFlow';
 
@@ -59,9 +59,9 @@ export function authenticClientSecret(): string {
   return readEnv('AUTHENTIC_CLIENT_SECRET');
 }
 
-/** Exact mobile-web return URL registered for Diraco Pay on the AUTHENTIC API. */
-export function authenticReturnUrl(): string {
-  return `${siteUrl()}/authentic/return`;
+/** Exact mobile-web return URL registered for Diraco Pay on the AUTHENTIC API (one per domain: diraco.com, diraco.ae). */
+export function authenticReturnUrl(url?: URL): string {
+  return `${url ? siteUrlFor(url) : siteUrl()}/authentic/return`;
 }
 
 /** Where AUTHENTIC sends the iPhone back after an approval started by the Diro app. */
