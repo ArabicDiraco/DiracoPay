@@ -26,16 +26,16 @@ public sealed record WaveFailureResultDto(WaveSecurityDto Security, bool NewlyBl
 public sealed record WaveAuditInput(List<JsonElement>? Events);
 public sealed record WaveAuditResultDto(int Accepted);
 
-public sealed record BankSecurityHoldEventDto(string Type, string? Note, Guid? ActorUserId, DateTime AtUtc);
-public sealed record BankSecurityHoldDto(
+public sealed record WirelessSecurityHoldEventDto(string Type, string? Note, Guid? ActorUserId, DateTime AtUtc);
+public sealed record WirelessSecurityHoldDto(
     Guid Id, string CaseReference, string CentralUserId, Guid? UserId, string? Email, string Reason,
     string Status, // active, released or ended
     DateTime StartsAtUtc, DateTime NotBeforeUtc, DateTime EndsAtUtc,
     DateTime? ContactedAtUtc, string? ContactChannel, DateTime? ReleasedAtUtc, string? ReleaseNote,
     bool CanRelease, // contacted, and at or after the earliest end
-    List<string> Failures, List<BankSecurityHoldEventDto> Events, List<string> CaseReferences);
-public sealed record BankSecurityHoldContactInput(string? Channel, string? Note);
-public sealed record BankSecurityHoldReleaseInput(string? Note);
+    List<string> Failures, List<WirelessSecurityHoldEventDto> Events, List<string> CaseReferences);
+public sealed record WirelessSecurityHoldContactInput(string? Channel, string? Note);
+public sealed record WirelessSecurityHoldReleaseInput(string? Note);
 
 /// <summary>
 /// Wireless Gateway security for the Diraco Pay website and the Diro app. The Diraco Pay site's server reports each failed
@@ -84,14 +84,14 @@ public sealed class WirelessSecurityService
 
     private async Task<WaveSecurityDto> StateAtAsync(string central, DateTime now, CancellationToken ct)
     {
-        var hold = await _db.BankSecurityHolds.AsNoTracking()
+        var hold = await _db.WirelessSecurityHolds.AsNoTracking()
             .Where(h => h.CentralUserId == central && h.ReleasedAtUtc == null && h.EndsAtUtc > now)
             .OrderByDescending(h => h.StartsAtUtc).FirstOrDefaultAsync(ct);
         if (hold is not null) return Blocked(hold);
 
         // Failures count for 30 days, and only those after the last hold ended or was lifted.
         var since = now - FailureWindow;
-        var lastHoldOver = await _db.BankSecurityHolds.AsNoTracking().Where(h => h.CentralUserId == central)
+        var lastHoldOver = await _db.WirelessSecurityHolds.AsNoTracking().Where(h => h.CentralUserId == central)
             .Select(h => (DateTime?)(h.ReleasedAtUtc ?? h.EndsAtUtc)).MaxAsync(ct);
         if (lastHoldOver is { } over && over > since) since = over;
         var times = await _db.WaveFailures.AsNoTracking().Where(f => f.CentralUserId == central && f.AtUtc > since)
@@ -131,13 +131,13 @@ public sealed class WirelessSecurityService
                 return new WaveFailureResultDto(new WaveSecurityDto("locked", Failures: failures, Until: now + LockTime), false);
             }
 
-            var hold = new BankSecurityHold
+            var hold = new WirelessSecurityHold
             {
                 CaseReference = NewCaseReference(now), CentralUserId = central, UserId = userId, Email = email,
                 StartsAtUtc = now, NotBeforeUtc = now + HoldMinimum, EndsAtUtc = now + HoldMaximum
             };
-            _db.BankSecurityHolds.Add(hold);
-            _db.BankSecurityHoldEvents.Add(new BankSecurityHoldEvent
+            _db.WirelessSecurityHolds.Add(hold);
+            _db.WirelessSecurityHoldEvents.Add(new WirelessSecurityHoldEvent
             {
                 HoldId = hold.Id, Type = "opened", AtUtc = now, Note = $"Second failed Wireless pairing within 30 days ({kind})."
             });
@@ -152,7 +152,7 @@ public sealed class WirelessSecurityService
     /// Opens a high-severity case for the fraud desk on every customer the person belongs to, and tells the customer in the
     /// app. Returns the case references.
     /// </summary>
-    private async Task<List<string>> OpenFraudCasesAsync(BankSecurityHold hold, string kind, CancellationToken ct)
+    private async Task<List<string>> OpenFraudCasesAsync(WirelessSecurityHold hold, string kind, CancellationToken ct)
     {
         var users = await PersonUserIdsAsync(hold.UserId, hold.Email, ct);
         if (users.Count == 0) return new List<string>();
@@ -220,13 +220,13 @@ public sealed class WirelessSecurityService
 
     // ---------------------------------------------------------------- Staff (fraud desk)
 
-    public async Task<BankPage<BankSecurityHoldDto>> HoldsAsync(string? status, int page, int pageSize, CancellationToken ct)
+    public async Task<BankPage<WirelessSecurityHoldDto>> HoldsAsync(string? status, int page, int pageSize, CancellationToken ct)
     {
         await _access.RequireAsync(BankingResources.Compliance, CmsActions.Read, ct);
         pageSize = Math.Clamp(pageSize, 1, 100);
         page = Math.Max(1, page);
         var now = DateTime.UtcNow;
-        var query = _db.BankSecurityHolds.AsNoTracking();
+        var query = _db.WirelessSecurityHolds.AsNoTracking();
         query = (status ?? "active") switch
         {
             "active" => query.Where(h => h.ReleasedAtUtc == null && h.EndsAtUtc > now),
@@ -237,20 +237,20 @@ public sealed class WirelessSecurityService
         };
         var total = await query.CountAsync(ct);
         var holds = await query.OrderByDescending(h => h.StartsAtUtc).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-        var items = new List<BankSecurityHoldDto>();
+        var items = new List<WirelessSecurityHoldDto>();
         foreach (var h in holds) items.Add(await ToDtoAsync(h, now, ct));
-        return new BankPage<BankSecurityHoldDto>(items, total, page, pageSize);
+        return new BankPage<WirelessSecurityHoldDto>(items, total, page, pageSize);
     }
 
-    public async Task<BankSecurityHoldDto> HoldAsync(Guid id, CancellationToken ct)
+    public async Task<WirelessSecurityHoldDto> HoldAsync(Guid id, CancellationToken ct)
     {
         await _access.RequireAsync(BankingResources.Compliance, CmsActions.Read, ct);
-        var hold = await _db.BankSecurityHolds.AsNoTracking().FirstOrDefaultAsync(h => h.Id == id, ct) ?? throw CmsException.NotFound("The security hold");
+        var hold = await _db.WirelessSecurityHolds.AsNoTracking().FirstOrDefaultAsync(h => h.Id == id, ct) ?? throw CmsException.NotFound("The security hold");
         return await ToDtoAsync(hold, DateTime.UtcNow, ct);
     }
 
     /// <summary>Records that the fraud desk called or emailed the customer. Needed before the hold can be lifted.</summary>
-    public async Task<BankSecurityHoldDto> ContactAsync(Guid id, BankSecurityHoldContactInput input, CancellationToken ct)
+    public async Task<WirelessSecurityHoldDto> ContactAsync(Guid id, WirelessSecurityHoldContactInput input, CancellationToken ct)
     {
         await _access.RequireAsync(BankingResources.Compliance, CmsActions.Update, ct);
         RequirePerson();
@@ -267,7 +267,7 @@ public sealed class WirelessSecurityService
             hold.ContactChannel = channel;
             hold.ContactedByUserId = _access.Context.UserId;
             hold.Version = Guid.NewGuid();
-            _db.BankSecurityHoldEvents.Add(new BankSecurityHoldEvent { HoldId = hold.Id, Type = "contacted", Note = $"{channel}: {note}", ActorUserId = _access.Context.UserId, AtUtc = now });
+            _db.WirelessSecurityHoldEvents.Add(new WirelessSecurityHoldEvent { HoldId = hold.Id, Type = "contacted", Note = $"{channel}: {note}", ActorUserId = _access.Context.UserId, AtUtc = now });
             CmsAudit.Add(_db, _access.Context, "banking.security_hold.contact", "bank-security-hold", hold.Id.ToString(), new { hold.CaseReference, channel });
             return true;
         }, ct);
@@ -275,7 +275,7 @@ public sealed class WirelessSecurityService
     }
 
     /// <summary>Lifts the hold: only after the customer was contacted, and not before its earliest end (3 hours).</summary>
-    public async Task<BankSecurityHoldDto> ReleaseAsync(Guid id, BankSecurityHoldReleaseInput input, CancellationToken ct)
+    public async Task<WirelessSecurityHoldDto> ReleaseAsync(Guid id, WirelessSecurityHoldReleaseInput input, CancellationToken ct)
     {
         await _access.RequireAsync(BankingResources.Compliance, CmsActions.Publish, ct);
         RequirePerson();
@@ -294,7 +294,7 @@ public sealed class WirelessSecurityService
             hold.ReleasedByUserId = _access.Context.UserId;
             hold.ReleaseNote = note;
             hold.Version = Guid.NewGuid();
-            _db.BankSecurityHoldEvents.Add(new BankSecurityHoldEvent { HoldId = hold.Id, Type = "released", Note = note, ActorUserId = _access.Context.UserId, AtUtc = now });
+            _db.WirelessSecurityHoldEvents.Add(new WirelessSecurityHoldEvent { HoldId = hold.Id, Type = "released", Note = note, ActorUserId = _access.Context.UserId, AtUtc = now });
             CmsAudit.Add(_db, _access.Context, "banking.security_hold.release", "bank-security-hold", hold.Id.ToString(), new { hold.CaseReference });
             return true;
         }, ct);
@@ -310,7 +310,7 @@ public sealed class WirelessSecurityService
     {
         await _access.RequireAsync(BankingResources.Compliance, CmsActions.Read, ct);
         RequirePerson();
-        var hold = await _db.BankSecurityHolds.FirstOrDefaultAsync(h => h.Id == id, ct) ?? throw CmsException.NotFound("The security hold");
+        var hold = await _db.WirelessSecurityHolds.FirstOrDefaultAsync(h => h.Id == id, ct) ?? throw CmsException.NotFound("The security hold");
         var now = DateTime.UtcNow;
         var from = hold.StartsAtUtc - FailureWindow;
         var until = hold.ReleasedAtUtc ?? (hold.EndsAtUtc < now ? hold.EndsAtUtc : now);
@@ -322,7 +322,7 @@ public sealed class WirelessSecurityService
             .OrderBy(e => e.ReceivedAtUtc).Take(5000).Select(e => new { e.ReceivedAtUtc, e.ReportedAtUtc, e.Type, e.PairingId, e.DataJson }).ToListAsync(ct);
         var cases = await _db.BankComplianceCases.AsNoTracking().Where(c => c.ProviderReference == hold.CaseReference)
             .Select(c => new { c.Reference, c.Status, c.Severity, c.Outcome, c.CreatedAtUtc, c.DecidedAtUtc }).ToListAsync(ct);
-        var history = await _db.BankSecurityHoldEvents.AsNoTracking().Where(e => e.HoldId == hold.Id).OrderBy(e => e.AtUtc)
+        var history = await _db.WirelessSecurityHoldEvents.AsNoTracking().Where(e => e.HoldId == hold.Id).OrderBy(e => e.AtUtc)
             .Select(e => new { e.AtUtc, e.Type, e.Note, e.ActorUserId }).ToListAsync(ct);
         var report = new
         {
@@ -341,7 +341,7 @@ public sealed class WirelessSecurityService
             gatewayEvents = audit.Select(e => new { e.ReceivedAtUtc, e.ReportedAtUtc, e.Type, e.PairingId, data = JsonNode.Parse(e.DataJson) }),
             complianceCases = cases
         };
-        _db.BankSecurityHoldEvents.Add(new BankSecurityHoldEvent { HoldId = hold.Id, Type = "report_exported", ActorUserId = _access.Context.UserId, AtUtc = now });
+        _db.WirelessSecurityHoldEvents.Add(new WirelessSecurityHoldEvent { HoldId = hold.Id, Type = "report_exported", ActorUserId = _access.Context.UserId, AtUtc = now });
         CmsAudit.Add(_db, _access.Context, "banking.security_hold.report", "bank-security-hold", hold.Id.ToString(), new { hold.CaseReference });
         await _db.SaveChangesAsync(ct);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(report, new JsonSerializerOptions(CmsJson.Options) { WriteIndented = true });
@@ -350,18 +350,18 @@ public sealed class WirelessSecurityService
 
     // ---------------------------------------------------------------- Helpers
 
-    private async Task<BankSecurityHold> ActiveHoldAsync(Guid id, CancellationToken ct)
+    private async Task<WirelessSecurityHold> ActiveHoldAsync(Guid id, CancellationToken ct)
     {
-        var hold = await _db.BankSecurityHolds.FirstOrDefaultAsync(h => h.Id == id, ct) ?? throw CmsException.NotFound("The security hold");
+        var hold = await _db.WirelessSecurityHolds.FirstOrDefaultAsync(h => h.Id == id, ct) ?? throw CmsException.NotFound("The security hold");
         if (hold.ReleasedAtUtc is not null) throw CmsException.Conflict("HOLD_RELEASED", "This hold was already lifted.");
         if (hold.EndsAtUtc <= DateTime.UtcNow) throw CmsException.Conflict("HOLD_ENDED", "This hold has ended (30 days).");
         return hold;
     }
 
-    private async Task<BankSecurityHoldDto> ToDtoAsync(BankSecurityHold h, DateTime now, CancellationToken ct)
+    private async Task<WirelessSecurityHoldDto> ToDtoAsync(WirelessSecurityHold h, DateTime now, CancellationToken ct)
     {
-        var events = await _db.BankSecurityHoldEvents.AsNoTracking().Where(e => e.HoldId == h.Id).OrderBy(e => e.AtUtc)
-            .Select(e => new BankSecurityHoldEventDto(e.Type, e.Note, e.ActorUserId, e.AtUtc)).ToListAsync(ct);
+        var events = await _db.WirelessSecurityHoldEvents.AsNoTracking().Where(e => e.HoldId == h.Id).OrderBy(e => e.AtUtc)
+            .Select(e => new WirelessSecurityHoldEventDto(e.Type, e.Note, e.ActorUserId, e.AtUtc)).ToListAsync(ct);
         // The failures that led to the hold: from 30 days before it until it was lifted or ended.
         var from = h.StartsAtUtc - FailureWindow;
         var until = h.ReleasedAtUtc ?? (h.EndsAtUtc < now ? h.EndsAtUtc : now);
@@ -372,7 +372,7 @@ public sealed class WirelessSecurityService
             .Select(c => c.Reference).ToListAsync(ct);
         var status = h.ReleasedAtUtc is not null ? "released" : h.EndsAtUtc <= now ? "ended" : "active";
         var canRelease = status == "active" && h.ContactedAtUtc is not null && now >= h.NotBeforeUtc;
-        return new BankSecurityHoldDto(h.Id, h.CaseReference, h.CentralUserId, h.UserId, h.Email, h.Reason, status,
+        return new WirelessSecurityHoldDto(h.Id, h.CaseReference, h.CentralUserId, h.UserId, h.Email, h.Reason, status,
             h.StartsAtUtc, h.NotBeforeUtc, h.EndsAtUtc, h.ContactedAtUtc, h.ContactChannel, h.ReleasedAtUtc, h.ReleaseNote,
             canRelease, failures, events, cases);
     }
@@ -383,7 +383,7 @@ public sealed class WirelessSecurityService
             throw CmsException.Forbidden("Only a person can make this decision.");
     }
 
-    private static WaveSecurityDto Blocked(BankSecurityHold h) =>
+    private static WaveSecurityDto Blocked(WirelessSecurityHold h) =>
         new("blocked", CaseRef: h.CaseReference, Since: h.StartsAtUtc, NotBefore: h.NotBeforeUtc, EndsAt: h.EndsAtUtc);
 
     private static string Central(string? value)
@@ -449,7 +449,7 @@ public sealed class WirelessSecurityService
 }
 
 /// <summary>Refuses money out while a security hold is on the person (Wireless blocked after repeated failed pairings).</summary>
-public static class BankSecurityHolds
+public static class WirelessSecurityHolds
 {
     public static async Task RequireNoneAsync(IApplicationDbContext db, Guid userId, CancellationToken ct)
     {
@@ -457,7 +457,7 @@ public static class BankSecurityHolds
         var email = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(ct);
         var lower = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
         var central = db.DiracoPayIdentities.Where(i => i.UserId == userId).Select(i => i.CentralUserId);
-        var reference = await db.BankSecurityHolds.AsNoTracking()
+        var reference = await db.WirelessSecurityHolds.AsNoTracking()
             .Where(h => h.ReleasedAtUtc == null && h.EndsAtUtc > now
                 && (h.UserId == userId || central.Contains(h.CentralUserId) || (lower != null && h.Email == lower)))
             .OrderByDescending(h => h.StartsAtUtc).Select(h => h.CaseReference).FirstOrDefaultAsync(ct);

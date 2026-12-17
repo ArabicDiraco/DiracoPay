@@ -24,9 +24,9 @@ public class WaveFailure
 /// A security hold after a second failed pairing within 30 days. Wireless is blocked, and no money leaves the person's
 /// accounts, also not in the Diro app, until the fraud desk has called or emailed them and lifts it: at the earliest
 /// <see cref="NotBeforeUtc"/> (3 hours after the start). It ends on its own at <see cref="EndsAtUtc"/> (at most 30 days).
-/// Never deleted; every change is in <see cref="BankSecurityHoldEvent"/> and the audit log.
+/// Never deleted; every change is in <see cref="WirelessSecurityHoldEvent"/> and the audit log.
 /// </summary>
-public class BankSecurityHold
+public class WirelessSecurityHold
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     /// <summary>The fraud case number the customer sees, for example <c>FC-20261216-K7Q4M</c>. Unique.</summary>
@@ -35,7 +35,7 @@ public class BankSecurityHold
     public Guid? UserId { get; set; }
     /// <summary>The email the person signed in with (lower case), so a second sign-in route of the same person is held too.</summary>
     public string? Email { get; set; }
-    public string Reason { get; set; } = BankSecurityHoldReasons.WirelessBlocked;
+    public string Reason { get; set; } = WirelessSecurityHoldReasons.WirelessBlocked;
     public DateTime StartsAtUtc { get; set; }
     public DateTime NotBeforeUtc { get; set; }
     public DateTime EndsAtUtc { get; set; }
@@ -49,13 +49,13 @@ public class BankSecurityHold
     public Guid Version { get; set; } = Guid.NewGuid();
 }
 
-public static class BankSecurityHoldReasons
+public static class WirelessSecurityHoldReasons
 {
     public const string WirelessBlocked = "wireless_blocked";
 }
 
 /// <summary>What happened to a hold, in order: opened, contacted, extended, released, report_exported. Append-only.</summary>
-public class BankSecurityHoldEvent
+public class WirelessSecurityHoldEvent
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid HoldId { get; set; }

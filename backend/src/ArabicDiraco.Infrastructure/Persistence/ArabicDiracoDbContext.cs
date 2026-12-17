@@ -6,7 +6,7 @@ using ArabicDiraco.Domain.Entities;
 
 namespace ArabicDiraco.Infrastructure.Persistence;
 
-public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
+public partial class ArabicDiracoDbContext : DbContext, IApplicationDbContext
 {
     public ArabicDiracoDbContext(DbContextOptions<ArabicDiracoDbContext> options) : base(options)
     {
@@ -148,6 +148,46 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<BankFxQuote> BankFxQuotes => Set<BankFxQuote>();
     public DbSet<BankTransfer> BankTransfers => Set<BankTransfer>();
     public DbSet<BankTransferEvent> BankTransferEvents => Set<BankTransferEvent>();
+    public DbSet<BankSecurityPolicy> BankSecurityPolicies => Set<BankSecurityPolicy>();
+    public DbSet<BankSecurityProfile> BankSecurityProfiles => Set<BankSecurityProfile>();
+    public DbSet<BankRegisteredDevice> BankRegisteredDevices => Set<BankRegisteredDevice>();
+    public DbSet<BankWithdrawalAddress> BankWithdrawalAddresses => Set<BankWithdrawalAddress>();
+    public DbSet<BankWithdrawalAddressApproval> BankWithdrawalAddressApprovals => Set<BankWithdrawalAddressApproval>();
+    public DbSet<BankSecurityHold> BankSecurityHolds => Set<BankSecurityHold>();
+    public DbSet<BankRecipientQuestionnaire> BankRecipientQuestionnaires => Set<BankRecipientQuestionnaire>();
+    public DbSet<BankCryptoWithdrawal> BankCryptoWithdrawals => Set<BankCryptoWithdrawal>();
+    public DbSet<BankTransactionRiskAssessment> BankTransactionRiskAssessments => Set<BankTransactionRiskAssessment>();
+    public DbSet<BankFraudAlert> BankFraudAlerts => Set<BankFraudAlert>();
+    public DbSet<BankSecurityEvent> BankSecurityEvents => Set<BankSecurityEvent>();
+    public DbSet<PosLocation> PosLocations => Set<PosLocation>();
+    public DbSet<PosStaff> PosStaff => Set<PosStaff>();
+    public DbSet<PosDevice> PosDevices => Set<PosDevice>();
+    public DbSet<PosProduct> PosProducts => Set<PosProduct>();
+    public DbSet<PosStock> PosStock => Set<PosStock>();
+    public DbSet<PosStockMovement> PosStockMovements => Set<PosStockMovement>();
+    public DbSet<PosCustomer> PosCustomers => Set<PosCustomer>();
+    public DbSet<PosShift> PosShifts => Set<PosShift>();
+    public DbSet<PosCashMovement> PosCashMovements => Set<PosCashMovement>();
+    public DbSet<PosOrder> PosOrders => Set<PosOrder>();
+    public DbSet<PosOrderLine> PosOrderLines => Set<PosOrderLine>();
+    public DbSet<PosPayment> PosPayments => Set<PosPayment>();
+    public DbSet<PosRefund> PosRefunds => Set<PosRefund>();
+    public DbSet<PosSettlement> PosSettlements => Set<PosSettlement>();
+    public DbSet<PosSettlementLine> PosSettlementLines => Set<PosSettlementLine>();
+    public DbSet<PosProviderEvent> PosProviderEvents => Set<PosProviderEvent>();
+    public DbSet<PosEvent> PosEvents => Set<PosEvent>();
+    public DbSet<BillingPlan> BillingPlans => Set<BillingPlan>();
+    public DbSet<BillingPricingHistory> BillingPricingHistory => Set<BillingPricingHistory>();
+    public DbSet<BillingPolicy> BillingPolicies => Set<BillingPolicy>();
+    public DbSet<BillingSubscription> BillingSubscriptions => Set<BillingSubscription>();
+    public DbSet<BillingInvoice> BillingInvoices => Set<BillingInvoice>();
+    public DbSet<BillingPaymentAttempt> BillingPaymentAttempts => Set<BillingPaymentAttempt>();
+    public DbSet<BillingNotification> BillingNotifications => Set<BillingNotification>();
+    public DbSet<BillingWaiver> BillingWaivers => Set<BillingWaiver>();
+    public DbSet<BillingEvent> BillingEvents => Set<BillingEvent>();
+    public DbSet<BankAdminInvestigation> BankAdminInvestigations => Set<BankAdminInvestigation>();
+    public DbSet<BankWithdrawalLimit> BankWithdrawalLimits => Set<BankWithdrawalLimit>();
+    public DbSet<BankAuthenticationChallenge> BankAuthenticationChallenges => Set<BankAuthenticationChallenge>();
     public DbSet<BankCard> BankCards => Set<BankCard>();
     public DbSet<BankPaymentLink> BankPaymentLinks => Set<BankPaymentLink>();
     public DbSet<BankLinkPayment> BankLinkPayments => Set<BankLinkPayment>();
@@ -213,8 +253,8 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
     public DbSet<DiracoPayReceipt> DiracoPayReceipts => Set<DiracoPayReceipt>();
     public DbSet<DiracoPayIdentity> DiracoPayIdentities => Set<DiracoPayIdentity>();
     public DbSet<WaveFailure> WaveFailures => Set<WaveFailure>();
-    public DbSet<BankSecurityHold> BankSecurityHolds => Set<BankSecurityHold>();
-    public DbSet<BankSecurityHoldEvent> BankSecurityHoldEvents => Set<BankSecurityHoldEvent>();
+    public DbSet<WirelessSecurityHold> WirelessSecurityHolds => Set<WirelessSecurityHold>();
+    public DbSet<WirelessSecurityHoldEvent> WirelessSecurityHoldEvents => Set<WirelessSecurityHoldEvent>();
     public DbSet<WaveAuditEvent> WaveAuditEvents => Set<WaveAuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -1486,6 +1526,10 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(e => e.ActorType).HasMaxLength(16).IsRequired();
         });
 
+        ConfigureBankSecurity(modelBuilder);
+        ConfigurePos(modelBuilder);
+        ConfigureBilling(modelBuilder);
+
         modelBuilder.Entity<BankPaymentLink>(b =>
         {
             b.HasIndex(l => l.Code).IsUnique();
@@ -1863,7 +1907,7 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(f => f.IpAddress).HasMaxLength(64);
         });
 
-        modelBuilder.Entity<BankSecurityHold>(b =>
+        modelBuilder.Entity<WirelessSecurityHold>(b =>
         {
             b.HasIndex(h => h.CaseReference).IsUnique();
             b.HasIndex(h => new { h.CentralUserId, h.EndsAtUtc });
@@ -1878,12 +1922,12 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
             b.Property(h => h.Version).IsConcurrencyToken();
         });
 
-        modelBuilder.Entity<BankSecurityHoldEvent>(b =>
+        modelBuilder.Entity<WirelessSecurityHoldEvent>(b =>
         {
             b.HasIndex(e => new { e.HoldId, e.AtUtc });
             b.Property(e => e.Type).HasMaxLength(32).IsRequired();
             b.Property(e => e.Note).HasMaxLength(2000);
-            b.HasOne<BankSecurityHold>().WithMany().HasForeignKey(e => e.HoldId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<WirelessSecurityHold>().WithMany().HasForeignKey(e => e.HoldId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<WaveAuditEvent>(b =>
@@ -1941,7 +1985,10 @@ public class ArabicDiracoDbContext : DbContext, IApplicationDbContext
         // Enforce ledger & audit log immutability: disallow updates or deletions
         var immutableViolations = ChangeTracker.Entries()
             .Where(e => (e.Entity is AuditLog || e.Entity is FinancialTransaction || e.Entity is BankTransaction || e.Entity is BankPosting ||
-                         e.Entity is BankTransferEvent) &&
+                         e.Entity is BankTransferEvent || e.Entity is BankWithdrawalAddressApproval || e.Entity is BankRecipientQuestionnaire ||
+                         e.Entity is BankTransactionRiskAssessment || e.Entity is BankSecurityEvent ||
+                         e.Entity is PosStockMovement || e.Entity is PosCashMovement || e.Entity is PosEvent || e.Entity is PosSettlementLine ||
+                         e.Entity is BillingPricingHistory || e.Entity is BillingPaymentAttempt || e.Entity is BillingNotification || e.Entity is BillingEvent) &&
                         (e.State == EntityState.Modified || e.State == EntityState.Deleted))
             .ToList();
 

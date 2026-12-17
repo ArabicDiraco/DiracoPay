@@ -377,7 +377,7 @@ public sealed class DiroAccountController : ControllerBase
     public async Task<IActionResult> Refund(string customer, string id, [FromQuery] string? mode, [FromBody] DiroRefundInput? input, CancellationToken ct)
     {
         var (c, _, userId) = await MemberAsync(customer, Approvers, ct);
-        await BankSecurityHolds.RequireNoneAsync(_db, userId, ct);
+        await WirelessSecurityHolds.RequireNoneAsync(_db, userId, ct);
         return StatusCode(StatusCodes.Status201Created, await _engine.RefundAsync(c.Id, Mode(mode), id, input ?? new DiroRefundInput(), IdempotencyKey, ct));
     }
 
@@ -486,7 +486,7 @@ public sealed class DiroAccountController : ControllerBase
     public async Task<IActionResult> PayRequest(string customer, string id, [FromBody] DiroCheckoutController.PayInput input, [FromServices] DiroRequestService requests, CancellationToken ct)
     {
         var (c, _, userId) = await MemberAsync(customer, Initiators, ct);
-        await BankSecurityHolds.RequireNoneAsync(_db, userId, ct);
+        await WirelessSecurityHolds.RequireNoneAsync(_db, userId, ct);
         var key = input.IdempotencyKey ?? IdempotencyKey ?? "";
         return StatusCode(StatusCodes.Status201Created, await requests.PayAsync(id, input.Method, input.Amount, c.Email, null, key, c.Id, ct));
     }
@@ -501,7 +501,7 @@ public sealed class DiroAccountController : ControllerBase
     public async Task<IActionResult> Send(string customer, [FromQuery] string? mode, [FromBody] SendInput input, [FromServices] DiroRequestService requests, CancellationToken ct)
     {
         var (c, _, userId) = await MemberAsync(customer, Initiators, ct);
-        await BankSecurityHolds.RequireNoneAsync(_db, userId, ct);
+        await WirelessSecurityHolds.RequireNoneAsync(_db, userId, ct);
         return StatusCode(StatusCodes.Status201Created, await requests.SendAsync(c, Mode(mode), input.To ?? "", input.Amount, (input.Currency ?? "EUR").ToUpperInvariant(),
             input.Description, input.Method, IdempotencyKey ?? "", ct));
     }

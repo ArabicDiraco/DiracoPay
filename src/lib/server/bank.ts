@@ -3,7 +3,7 @@ import type { Cookies } from '@sveltejs/kit';
 import type { PayUser } from '$lib/server/authFlow';
 import { backend } from '$lib/server/store';
 import type { BankAccount, BankActivity, BankCard, BankCustomer, BankMembership, BankOverview, BankReceive, BankTransfer, BankBeneficiary, BankPage, BankStatement,
-  BankMember, BankPaymentLink, BankSales, BankLinkPayment, PublicLink, LinkReceipt } from '$lib/bank';
+  BankMember, BankPaymentLink, BankSales, BankLinkPayment, PublicLink, LinkReceipt, BillingOverview, BillingPlan, BillingQuote } from '$lib/bank';
 
 /**
  * Banking for the signed-in payer, through the Diraco Pay backend (`backend/`, /api/v1/banking).
@@ -87,15 +87,15 @@ async function call<T>(user: PayUser, path: string, init: RequestInit = {}, retr
 }
 
 /** A call whose answer is a file (text) rather than JSON, such as a CSV statement. */
-async function callText(user: PayUser, path: string, retried = false, prefix = '/api/v1/banking'): Promise<string> {
+async function callText(user: PayUser, path: string, retried = false, prefix = '/api/v1/banking', accept = 'text/csv'): Promise<string> {
   const t = await token(user, retried);
   let res: Response;
   try {
-    res = await fetch(apiUrl() + prefix + path, { headers: { accept: 'text/csv', authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(apiUrl() + prefix + path, { headers: { accept, authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     throw new BankError(503, 'Diraco Pay can’t be reached right now. Please try again in a moment.');
   }
-  if (res.status === 401 && !retried) return callText(user, path, true, prefix);
+  if (res.status === 401 && !retried) return callText(user, path, true, prefix, accept);
   if (!res.ok) await answer<never>(res);
   return res.text();
 }
@@ -143,6 +143,12 @@ const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.strin
 const ref = (r: string) => encodeURIComponent(r);
 
 export const bank = {
+  // Plan & fees, read only: choosing, changing or paying a plan happens in the Diro app.
+  billing: (u: PayUser, r: string) => call<BillingOverview>(u, `/customers/${ref(r)}/billing`),
+  billingPlans: (u: PayUser, r: string) => call<BillingPlan[]>(u, `/customers/${ref(r)}/billing/plans`),
+  billingQuote: (u: PayUser, r: string, plan: string) => call<BillingQuote>(u, `/customers/${ref(r)}/billing/quote?plan=${ref(plan)}`),
+  invoiceDocument: (u: PayUser, r: string, id: string) =>
+    callText(u, `/customers/${ref(r)}/billing/invoices/${ref(id)}/document`, false, '/api/v1/banking', 'text/html'),
   memberships: (u: PayUser) => call<BankMembership[]>(u, '/customers'),
   overview: (u: PayUser, r: string) => call<BankOverview>(u, `/customers/${ref(r)}/overview`),
   accounts: (u: PayUser, r: string) => call<BankAccount[]>(u, `/customers/${ref(r)}/accounts`),

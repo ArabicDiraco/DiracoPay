@@ -248,6 +248,9 @@ public sealed partial class BankingService
         var errors = new CmsValidationErrors();
         var currency = Currency(input.Currency, errors, "currency");
         var name = Text(input.Name, 0, 80, errors, "name", false);
+        // The account plan decides which other currencies can be opened (AED is always included).
+        if (currency is not null && currency != "AED")
+            await BillingGate.RequireAsync(_db, m.Customer.Id, BankCrypto.IsCrypto(currency) ? BillingFeatures.CryptoWallet : BillingFeatures.MultiCurrency, ct);
         if (await _db.BankAccounts.CountAsync(a => a.CustomerId == m.Customer.Id && a.Status != BankAccountStatuses.Closed, ct) >= MaxAccountsPerCustomer)
             errors.AddOnce("currency", $"A customer can have up to {MaxAccountsPerCustomer} accounts.");
         if (errors.Count > 0) throw CmsException.Invalid("Check the account.", errors);
@@ -524,6 +527,7 @@ public sealed partial class BankingService
 
     public async Task<BankTransferDto> CreateTransferAsync(string reference, BankTransferInput input, CancellationToken ct)
     {
+        RefuseDirectCrypto(input);
         var key = (input.IdempotencyKey ?? string.Empty).Trim();
         if (key.Length is < 8 or > 100) throw CmsException.Invalid("Send an idempotency key (8 to 100 characters) with every payment.", new { idempotencyKey = "Required." });
         var hash = string.Equals(input.Type?.Trim(), BankTransferTypes.Crypto, StringComparison.OrdinalIgnoreCase)
@@ -542,7 +546,7 @@ public sealed partial class BankingService
             }
             RequireRole(m, BankMemberRoles.CanInitiate, "make payments");
             RequireActive(m.Customer);
-            await BankSecurityHolds.RequireNoneAsync(_db, m.Member.UserId, ct);
+            await WirelessSecurityHolds.RequireNoneAsync(_db, m.Member.UserId, ct);
             var transfer = await BuildTransferAsync(m, input, key, hash, ct);
             _db.BankTransfers.Add(transfer);
             var from = await _db.BankAccounts.FirstAsync(a => a.Id == transfer.FromAccountId, ct);
@@ -695,7 +699,7 @@ public sealed partial class BankingService
             if (t.Status != BankTransferStates.PendingApproval) throw CmsException.Conflict("TRANSFER_STATE", "This payment isn't waiting for approval.");
             if (t.InitiatedByUserId == m.Member.UserId) throw CmsException.Forbidden("Someone else must approve a payment you made.");
             RequireActive(m.Customer);
-            await BankSecurityHolds.RequireNoneAsync(_db, m.Member.UserId, ct);
+            await WirelessSecurityHolds.RequireNoneAsync(_db, m.Member.UserId, ct);
             t.ApprovedByUserId = m.Member.UserId;
             CmsAudit.Add(_db, _access.Context, "banking.transfer.approve", "bank-transfer", t.Id.ToString(),
                 new { m.Customer.Reference, transfer = t.Reference, note = CmsText.Truncate(input.Note ?? string.Empty, 300) });
@@ -760,6 +764,7 @@ public sealed partial class BankingService
         var errors = new CmsValidationErrors();
         var form = (input.Form ?? "virtual").Trim().ToLowerInvariant();
         if (form is not ("virtual" or "physical")) errors.AddOnce("form", "Choose virtual or physical.");
+        else await BillingGate.RequireAsync(_db, m.Customer.Id, form == "virtual" ? BillingFeatures.VirtualCards : BillingFeatures.DebitCard, ct);
         var account = input.AccountId is { } aid
             ? await _db.BankAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == aid && a.CustomerId == m.Customer.Id && a.Status == BankAccountStatuses.Active, ct)
             : null;

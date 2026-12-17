@@ -62,6 +62,8 @@ try
     builder.Services.AddApplication();
     builder.Services.Configure<ArabicDiraco.Application.Banking.BankingOptions>(
         builder.Configuration.GetSection(ArabicDiraco.Application.Banking.BankingOptions.SectionName));
+    builder.Services.Configure<ArabicDiraco.Application.Banking.PosOptions>(
+        builder.Configuration.GetSection(ArabicDiraco.Application.Banking.PosOptions.SectionName));
     ArabicDiraco.Application.Banking.BankingRegistration.AddBanking(builder.Services,
         builder.Configuration[$"{ArabicDiraco.Application.Banking.BankingOptions.SectionName}:Mode"]);
     builder.Services.Configure<ArabicDiraco.Application.Banking.FormanceOptions>(
@@ -289,6 +291,8 @@ try
     builder.Services.AddHostedService<ProductDomainCheckWorker>();
     builder.Services.AddHostedService<BrokerageMarketWorker>();
     builder.Services.AddHostedService<LedgerMirrorWorker>();
+    if (builder.Configuration.GetValue("Banking:SecurityWorker", true)) builder.Services.AddHostedService<BankSecurityWorker>();
+    if (builder.Configuration.GetValue("Banking:BillingWorker", true)) builder.Services.AddHostedService<BillingWorker>();
     // Requests refused by the role policies are recorded as security events in the audit trail.
     builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, ArabicDiraco.Api.Controllers.v1.AuditingAuthorizationResultHandler>();
 

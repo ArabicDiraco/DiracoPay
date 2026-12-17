@@ -257,7 +257,7 @@ public class WirelessSecurityIntegrationTests : PlatformApiTestBase, IClassFixtu
         var db = scope.ServiceProvider.GetRequiredService<ArabicDiracoDbContext>();
         if (!db.Database.IsNpgsql()) return; // The guards exist only on PostgreSQL.
 
-        var hold = await db.BankSecurityHolds.AsNoTracking().SingleAsync(h => h.CaseReference == caseRef);
+        var hold = await db.WirelessSecurityHolds.AsNoTracking().SingleAsync(h => h.CaseReference == caseRef);
         async Task Refused(string sql, string reason, params object[] parameters)
         {
             var act = () => db.Database.ExecuteSqlRawAsync(sql, parameters);
@@ -265,24 +265,24 @@ public class WirelessSecurityIntegrationTests : PlatformApiTestBase, IClassFixtu
         }
 
         // Nothing that led to the hold can be removed or rewritten.
-        await Refused("DELETE FROM \"BankSecurityHolds\" WHERE \"Id\" = {0}", "append-only", hold.Id);
-        await Refused("TRUNCATE \"BankSecurityHolds\" CASCADE", "append-only");
+        await Refused("DELETE FROM \"WirelessSecurityHolds\" WHERE \"Id\" = {0}", "append-only", hold.Id);
+        await Refused("TRUNCATE \"WirelessSecurityHolds\" CASCADE", "append-only");
         await Refused("UPDATE \"WaveFailures\" SET \"Kind\" = 'not_me' WHERE \"CentralUserId\" = {0}", "append-only", person.Central);
         await Refused("DELETE FROM \"WaveFailures\" WHERE \"CentralUserId\" = {0}", "append-only", person.Central);
-        await Refused("UPDATE \"BankSecurityHoldEvents\" SET \"Note\" = 'rewritten' WHERE \"HoldId\" = {0}", "append-only", hold.Id);
-        await Refused("DELETE FROM \"BankSecurityHoldEvents\" WHERE \"HoldId\" = {0}", "append-only", hold.Id);
+        await Refused("UPDATE \"WirelessSecurityHoldEvents\" SET \"Note\" = 'rewritten' WHERE \"HoldId\" = {0}", "append-only", hold.Id);
+        await Refused("DELETE FROM \"WirelessSecurityHoldEvents\" WHERE \"HoldId\" = {0}", "append-only", hold.Id);
 
         // The hold's window: at least 3 hours, at most 30 days; lifted only after contact and after the earliest end.
-        await Refused("UPDATE \"BankSecurityHolds\" SET \"EndsAtUtc\" = \"StartsAtUtc\" + interval '31 days' WHERE \"Id\" = {0}", "CK_BankSecurityHolds_window", hold.Id);
-        await Refused("UPDATE \"BankSecurityHolds\" SET \"NotBeforeUtc\" = \"StartsAtUtc\" + interval '1 hour' WHERE \"Id\" = {0}", "CK_BankSecurityHolds_window", hold.Id);
-        await Refused("UPDATE \"BankSecurityHolds\" SET \"ReleasedAtUtc\" = \"NotBeforeUtc\", \"ReleasedByUserId\" = {1} WHERE \"Id\" = {0}", "CK_BankSecurityHolds_release", hold.Id, Guid.NewGuid());
-        await Refused("UPDATE \"BankSecurityHolds\" SET \"ContactedAtUtc\" = now(), \"ContactChannel\" = 'whatsapp' WHERE \"Id\" = {0}", "CK_BankSecurityHolds_contact", hold.Id);
-        await Refused("UPDATE \"BankSecurityHolds\" SET \"ContactedAtUtc\" = now(), \"ContactChannel\" = 'phone', \"ReleasedAtUtc\" = \"StartsAtUtc\" + interval '1 hour', \"ReleasedByUserId\" = {1} WHERE \"Id\" = {0}",
-            "CK_BankSecurityHolds_release", hold.Id, Guid.NewGuid());
+        await Refused("UPDATE \"WirelessSecurityHolds\" SET \"EndsAtUtc\" = \"StartsAtUtc\" + interval '31 days' WHERE \"Id\" = {0}", "CK_WirelessSecurityHolds_window", hold.Id);
+        await Refused("UPDATE \"WirelessSecurityHolds\" SET \"NotBeforeUtc\" = \"StartsAtUtc\" + interval '1 hour' WHERE \"Id\" = {0}", "CK_WirelessSecurityHolds_window", hold.Id);
+        await Refused("UPDATE \"WirelessSecurityHolds\" SET \"ReleasedAtUtc\" = \"NotBeforeUtc\", \"ReleasedByUserId\" = {1} WHERE \"Id\" = {0}", "CK_WirelessSecurityHolds_release", hold.Id, Guid.NewGuid());
+        await Refused("UPDATE \"WirelessSecurityHolds\" SET \"ContactedAtUtc\" = now(), \"ContactChannel\" = 'whatsapp' WHERE \"Id\" = {0}", "CK_WirelessSecurityHolds_contact", hold.Id);
+        await Refused("UPDATE \"WirelessSecurityHolds\" SET \"ContactedAtUtc\" = now(), \"ContactChannel\" = 'phone', \"ReleasedAtUtc\" = \"StartsAtUtc\" + interval '1 hour', \"ReleasedByUserId\" = {1} WHERE \"Id\" = {0}",
+            "CK_WirelessSecurityHolds_release", hold.Id, Guid.NewGuid());
         await Refused("INSERT INTO \"WaveFailures\" (\"Id\", \"CentralUserId\", \"Kind\", \"PairingId\", \"Browser\", \"IpAddress\", \"AtUtc\") VALUES ({0}, {1}, 'timeout', 'gp_x', 'x', 'x', now())",
             "CK_WaveFailures_kind", Guid.NewGuid(), person.Central);
 
-        var stored = await db.BankSecurityHolds.AsNoTracking().SingleAsync(h => h.Id == hold.Id);
+        var stored = await db.WirelessSecurityHolds.AsNoTracking().SingleAsync(h => h.Id == hold.Id);
         stored.ReleasedAtUtc.Should().BeNull();
         stored.EndsAtUtc.Should().Be(hold.EndsAtUtc);
         (await db.WaveFailures.AsNoTracking().CountAsync(f => f.CentralUserId == person.Central)).Should().Be(2);
@@ -294,7 +294,7 @@ public class WirelessSecurityIntegrationTests : PlatformApiTestBase, IClassFixtu
     {
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ArabicDiracoDbContext>();
-        var hold = await db.BankSecurityHolds.SingleAsync(h => h.CaseReference == caseReference);
+        var hold = await db.WirelessSecurityHolds.SingleAsync(h => h.CaseReference == caseReference);
         hold.StartsAtUtc -= by;
         hold.NotBeforeUtc -= by;
         hold.EndsAtUtc -= by;

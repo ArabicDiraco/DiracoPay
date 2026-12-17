@@ -125,10 +125,34 @@ public static class CmsMigrator
                 "UPDATE \"DiroPaymentRequests\" SET \"Handle\" = NULL WHERE \"Handle\" IS NOT NULL AND (length(\"Handle\") <> 20 OR \"Handle\" ~ '[^0-9a-z]');",
             }),
 
+        new("20261214_01_banking_crypto_security",
+            "Crypto withdrawal security (sandbox): the security policy, each customer's security profile (second factor, lock), registered devices (hashed ids), the whitelist of withdrawal addresses with a server-side waiting time and its history, security holds, recipient questionnaires, withdrawals with their risk assessments, fraud alerts, investigations, limits, one-time challenges and security events. Address history, questionnaires, risk assessments and security events are append-only",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[]
+            {
+                "BankSecurityPolicies", "BankSecurityProfiles", "BankRegisteredDevices", "BankWithdrawalAddresses", "BankWithdrawalAddressApprovals",
+                "BankSecurityHolds", "BankRecipientQuestionnaires", "BankCryptoWithdrawals", "BankTransactionRiskAssessments", "BankFraudAlerts",
+                "BankSecurityEvents", "BankAdminInvestigations", "BankWithdrawalLimits", "BankAuthenticationChallenges"
+            }).Concat(AppendOnly("BankWithdrawalAddressApprovals", "BankRecipientQuestionnaires", "BankTransactionRiskAssessments", "BankSecurityEvents")).ToList()),
+        new("20261214_02_pos_core",
+            "Arabic Diraco POS (sandbox): locations, staff (PIN hashes only), devices, catalogue, stock per location and its movements, shoppers, shifts and cash drawer movements, orders and their lines, payments (no card numbers: brand and last four from the provider), refunds, provider payouts and their lines, signed provider events and the POS audit trail. Stock movements, cash movements, payout lines and POS events are append-only",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[]
+            {
+                "PosLocations", "PosStaff", "PosDevices", "PosProducts", "PosStock", "PosStockMovements", "PosCustomers", "PosShifts", "PosCashMovements",
+                "PosOrders", "PosOrderLines", "PosPayments", "PosRefunds", "PosSettlements", "PosSettlementLines", "PosProviderEvents", "PosEvents"
+            }).Concat(AppendOnly("PosStockMovements", "PosCashMovements", "PosSettlementLines", "PosEvents")).ToList()),
+
+        new("20261215_01_banking_billing",
+            "Account plans and monthly fees (sandbox): the plan catalogue with prices and what each includes, every pricing version, the retry schedule, each customer's plan with their consent to the price and to automatic collection, monthly invoices that keep the terms that applied, collection attempts, notifications sent, fee exceptions and the billing audit trail. Pricing history, attempts, notifications and the audit trail are append-only",
+            db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(), new[]
+            {
+                "BillingPlans", "BillingPricingHistory", "BillingPolicies", "BillingSubscriptions", "BillingInvoices", "BillingPaymentAttempts",
+                "BillingNotifications", "BillingWaivers", "BillingEvents"
+            }).Concat(AppendOnly("BillingPricingHistory", "BillingPaymentAttempts", "BillingNotifications", "BillingEvents")).ToList()),
+
         new("20261216_01_wireless_gateway_security",
-            "Wireless Gateway security (Diraco Pay website and Diro app): failed pairings (append-only), security holds after a second failure with their history (append-only), and the gateway's audit events (append-only); holds are never deleted and keep to 3 hours minimum and 30 days maximum",
+            "Wireless Gateway security (Diraco Pay website and Diro app): failed pairings (append-only), Wireless security holds after a second failure with their history (append-only), and the gateway's audit events (append-only); holds are never deleted and keep to 3 hours minimum and 30 days maximum",
             db => SiteContentBootstrap.BuildStatements(db.Database.GenerateCreateScript(),
-                    new[] { "WaveFailures", "BankSecurityHolds", "BankSecurityHoldEvents", "WaveAuditEvents" })
+                    new[] { "WaveFailures", "WirelessSecurityHolds", "WirelessSecurityHoldEvents", "WaveAuditEvents" })
                 .Concat(WirelessSecurityGuards()).ToList()),
     };
 
@@ -138,17 +162,17 @@ public static class CmsMigrator
     /// lifted after the customer was contacted.
     /// </summary>
     private static IEnumerable<string> WirelessSecurityGuards() =>
-        AppendOnly("WaveFailures", "BankSecurityHoldEvents", "WaveAuditEvents").Concat(new[]
+        AppendOnly("WaveFailures", "WirelessSecurityHoldEvents", "WaveAuditEvents").Concat(new[]
         {
-            "DROP TRIGGER IF EXISTS \"TR_BankSecurityHolds_no_delete\" ON \"BankSecurityHolds\";",
-            "CREATE TRIGGER \"TR_BankSecurityHolds_no_delete\" BEFORE DELETE ON \"BankSecurityHolds\" FOR EACH ROW EXECUTE FUNCTION platform_append_only();",
-            "DROP TRIGGER IF EXISTS \"TR_BankSecurityHolds_no_truncate\" ON \"BankSecurityHolds\";",
-            "CREATE TRIGGER \"TR_BankSecurityHolds_no_truncate\" BEFORE TRUNCATE ON \"BankSecurityHolds\" FOR EACH STATEMENT EXECUTE FUNCTION platform_append_only();",
-            Check("BankSecurityHolds", "CK_BankSecurityHolds_window",
+            "DROP TRIGGER IF EXISTS \"TR_WirelessSecurityHolds_no_delete\" ON \"WirelessSecurityHolds\";",
+            "CREATE TRIGGER \"TR_WirelessSecurityHolds_no_delete\" BEFORE DELETE ON \"WirelessSecurityHolds\" FOR EACH ROW EXECUTE FUNCTION platform_append_only();",
+            "DROP TRIGGER IF EXISTS \"TR_WirelessSecurityHolds_no_truncate\" ON \"WirelessSecurityHolds\";",
+            "CREATE TRIGGER \"TR_WirelessSecurityHolds_no_truncate\" BEFORE TRUNCATE ON \"WirelessSecurityHolds\" FOR EACH STATEMENT EXECUTE FUNCTION platform_append_only();",
+            Check("WirelessSecurityHolds", "CK_WirelessSecurityHolds_window",
                 "\"NotBeforeUtc\" >= \"StartsAtUtc\" + interval '3 hours' AND \"EndsAtUtc\" > \"NotBeforeUtc\" AND \"EndsAtUtc\" <= \"StartsAtUtc\" + interval '30 days'"),
-            Check("BankSecurityHolds", "CK_BankSecurityHolds_release",
+            Check("WirelessSecurityHolds", "CK_WirelessSecurityHolds_release",
                 "\"ReleasedAtUtc\" IS NULL OR (\"ReleasedAtUtc\" >= \"NotBeforeUtc\" AND \"ContactedAtUtc\" IS NOT NULL AND \"ReleasedByUserId\" IS NOT NULL)"),
-            Check("BankSecurityHolds", "CK_BankSecurityHolds_contact", "\"ContactChannel\" IS NULL OR \"ContactChannel\" IN ('phone', 'email')"),
+            Check("WirelessSecurityHolds", "CK_WirelessSecurityHolds_contact", "\"ContactChannel\" IS NULL OR \"ContactChannel\" IN ('phone', 'email')"),
             Check("WaveFailures", "CK_WaveFailures_kind", "\"Kind\" IN ('rejected_in_authentic', 'key_mismatch', 'not_me')"),
         });
 

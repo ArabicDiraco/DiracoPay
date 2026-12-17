@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityLabel, amountText, isCrypto, shortAddress } from './bank';
+import { activityLabel, amountText, feeText, isCrypto, shortAddress } from './bank';
 
 describe('banking helpers', () => {
   it('formats money with thousands separators', () => {
@@ -27,5 +27,13 @@ describe('banking helpers', () => {
   it('names crypto activity', () => {
     expect(activityLabel('crypto_in')).toBe('Crypto received');
     expect(activityLabel('crypto_out')).toBe('Crypto sent');
+  });
+});
+
+describe('feeText', () => {
+  it('shows the server price, free, or an agreed price', () => {
+    expect(feeText('49.00', 'AED')).toBe('49.00 AED / month');
+    expect(feeText('0.00', 'AED')).toBe('Free');
+    expect(feeText(null, 'AED')).toBe('Price agreed with you');
   });
 });

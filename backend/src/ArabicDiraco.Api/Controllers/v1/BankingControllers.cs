@@ -253,19 +253,19 @@ public sealed class BankingOpsController : ControllerBase
     // Security holds: Wireless blocked after a second failed pairing; money out is held until the fraud desk lifts it.
 
     [HttpGet("security-holds")]
-    public async Task<ActionResult<BankPage<BankSecurityHoldDto>>> SecurityHolds([FromQuery] string? status, [FromServices] WirelessSecurityService wave,
+    public async Task<ActionResult<BankPage<WirelessSecurityHoldDto>>> SecurityHolds([FromQuery] string? status, [FromServices] WirelessSecurityService wave,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) => await wave.HoldsAsync(status, page, pageSize, ct);
 
     [HttpGet("security-holds/{id:guid}")]
-    public async Task<ActionResult<BankSecurityHoldDto>> SecurityHold(Guid id, [FromServices] WirelessSecurityService wave, CancellationToken ct) =>
+    public async Task<ActionResult<WirelessSecurityHoldDto>> SecurityHold(Guid id, [FromServices] WirelessSecurityService wave, CancellationToken ct) =>
         await wave.HoldAsync(id, ct);
 
     [HttpPost("security-holds/{id:guid}/contact")]
-    public async Task<ActionResult<BankSecurityHoldDto>> SecurityHoldContact(Guid id, [FromBody] BankSecurityHoldContactInput input,
+    public async Task<ActionResult<WirelessSecurityHoldDto>> SecurityHoldContact(Guid id, [FromBody] WirelessSecurityHoldContactInput input,
         [FromServices] WirelessSecurityService wave, CancellationToken ct) => await wave.ContactAsync(id, input, ct);
 
     [HttpPost("security-holds/{id:guid}/release")]
-    public async Task<ActionResult<BankSecurityHoldDto>> SecurityHoldRelease(Guid id, [FromBody] BankSecurityHoldReleaseInput input,
+    public async Task<ActionResult<WirelessSecurityHoldDto>> SecurityHoldRelease(Guid id, [FromBody] WirelessSecurityHoldReleaseInput input,
         [FromServices] WirelessSecurityService wave, CancellationToken ct) => await wave.ReleaseAsync(id, input, ct);
 
     /// <summary>The full record of a hold as a JSON file, for the fraud desk and, when the law requires it, the authorities.</summary>

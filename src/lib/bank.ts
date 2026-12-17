@@ -31,6 +31,31 @@ export interface BankQuote { id: string; sellCurrency: string; buyCurrency: stri
 export interface BankTransfer { id: string; reference: string; type: string; fromAccountNumber: string; toAccountNumber: string | null; beneficiaryName: string | null; amount: string; currency: string; creditAmount: string; creditCurrency: string; fxRate: string | null; fee: string; description: string | null; status: string; statusReason: string | null; rail: string | null; providerReference: string | null; createdAtUtc: string; completedAtUtc: string | null; cryptoNetwork: string | null; cryptoAddress: string | null }
 export interface BankStatement { account: BankAccount; from: string; to: string; openingBalance: string; closingBalance: string; totalIn: string; totalOut: string; lines: BankActivity[]; truncated: boolean }
 export interface BankCard { id: string; accountId: string; accountNumber: string; holderName: string; form: string; brand: string; last4: string; expiry: string; status: string; dailyLimit: string | null; monthlyLimit: string | null; onlinePayments: boolean; contactless: boolean; currency: string }
+export interface SecurityChallenge { id: string; purpose: string; expiresAtUtc: string }
+export interface SecurityHold { id: string; scope: string; withdrawalId: string | null; reason: string; startsAtUtc: string; untilUtc: string | null; status: string }
+export interface SecurityOverview { mfaOn: boolean; locked: boolean; lockReason: string | null; unlockAtUtc: string | null; holds: SecurityHold[]; devices: unknown[]; addressHoldMinutes: number; serverTimeUtc: string }
+export interface WithdrawalAddress { id: string; network: string; address: string; label: string; status: string; statusReason: string | null; registeredAtUtc: string; activatesAtUtc: string | null; activatedAtUtc: string | null; firstUseConfirmed: boolean; challenge: SecurityChallenge | null }
+export interface RiskFactor { code: string; points: number; detail: string }
+export interface Withdrawal { id: string; reference: string; accountId: string; addressId: string; network: string; address: string; amount: string; currency: string; status: string; statusReason: string | null; riskScore: number | null; riskLevel: string | null; riskFactors: RiskFactor[]; needsQuestionnaire: boolean; challenge: SecurityChallenge | null; questionnaire: { flags: string[]; warning: boolean; warningText: string | null } | null; holdUntilUtc: string | null; transferId: string | null; canCancel: boolean; createdAtUtc: string; serverTimeUtc: string }
+export const WITHDRAWAL_STATUS: Record<string, string> = {
+  created: 'Started', questionnaire_pending: 'Questions to answer', verification_pending: 'Waiting for your code', security_hold: 'On a security hold',
+  risk_review: 'Being checked by our fraud team', approved: 'Approved', signing_pending: 'Being signed', broadcast: 'Sent to the network',
+  confirmed: 'Sent', rejected: 'Stopped', cancelled: 'Cancelled'
+};
+export const ADDRESS_STATUS: Record<string, string> = { pending: 'Needs your code', security_hold: 'Waiting 60 minutes', active: 'Ready', suspended: 'Suspended', blocked: 'Blocked', removed: 'Removed' };
+/** Whole minutes from the server's clock to a time; never the browser's clock. */
+export const minutesLeft = (untilUtc: string | null, serverTimeUtc: string) =>
+  untilUtc ? Math.max(0, Math.ceil((Date.parse(untilUtc) - Date.parse(serverTimeUtc)) / 60000)) : 0;
+export interface BillingPlan { id: string; key: string; name: string; audience: string; accountType: string; monthlyFee: string | null; customPrice: boolean; currency: string; pricingVersion: number; features: { key: string; label: string }[]; disclosures: Record<string, string>; conditions: string | null; requiresReview: boolean; status: string; sortOrder: number }
+export interface BillingQuote { plan: BillingPlan; monthlyFee: string | null; billingFrequency: string; firstBillingDate: string | null; effectiveFrom: string; isChange: boolean; currentPlan: string | null; currentFee: string | null; notes: string[] }
+export interface BillingInvoice { id: string; reference: string; period: string; billingDate: string; planName: string; planKey: string; pricingVersion: number; amount: string; currency: string; status: string; attempts: number; nextAttemptAtUtc: string | null; paidAtUtc: string | null; waiverReason: string | null }
+export interface BillingSubscription { id: string; status: string; plan: BillingPlan; monthlyFee: string; pricingVersion: number; nextBillingDate: string | null; billingDay: number; activatedAtUtc: string | null; consentAtUtc: string; pendingPlan: string | null; pendingFee: string | null; pendingFrom: string | null; activeDiscount: string | null }
+export interface BillingOverview { subscription: BillingSubscription | null; invoices: BillingInvoice[]; amountDue: string | null; notes: string[] }
+/** "49.00 AED / month", "Free" or "Price agreed with you": prices always come from the server. */
+export const feeText = (fee: string | null, currency: string) => (fee === null ? 'Price agreed with you' : Number(fee) === 0 ? 'Free' : `${fee} ${currency} / month`);
+export const PAYABLE_INVOICE = ['pending', 'failed', 'overdue'];
+export const INVOICE_STATUS: Record<string, string> = { paid: 'Paid', pending: 'Due', failed: 'Not taken yet', overdue: 'Overdue', waived: 'Waived', cancelled: 'Cancelled' };
+export const PLAN_STATUS: Record<string, string> = { active: 'Active', pending_review: 'Waiting for review', pending_activation: 'Starts when your account is ready', cancelled: 'Ended' };
 export interface BankPage<T> { items: T[]; total: number; page: number; pageSize: number }
 
 /** "1250.50" → "1,250.50"; crypto keeps its decimals but drops trailing zeros after the second ("0.00995000" → "0.00995"). */
