@@ -27,10 +27,10 @@ Diraco Pay is **not connected** to UAEFTS, Aani/IPP, SEPA, SWIFT, any card schem
 
 ## Decisions waiting for the founder
 
-From [`backend/APPROVAL_REQUIRED.md`](backend/APPROVAL_REQUIRED.md):
+From [`APPROVAL_REQUIRED.md`](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/APPROVAL_REQUIRED.md) (ArabicDiraco):
 - the licensing route (partner bank, a CBUAE stored-value or retail-payments licence, or DIFC/ADGM);
 - partners for banking, cards, acquiring, KYC, screening, FX and crypto custody;
 - strong customer authentication;
 - the compliance policy values.
 
-Research: [`backend/docs/banking/REGULATORY.md`](backend/docs/banking/REGULATORY.md).
+Research: [docs/banking/REGULATORY.md](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/docs/banking/REGULATORY.md) (ArabicDiraco).

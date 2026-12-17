@@ -1,6 +1,6 @@
 # DiracoLiveChat — iOS SDK (Swift Package)
 
-Zero-dependency Swift Package for connecting an iOS app (SwiftUI or UIKit, iOS 15+) directly to the **Diraco Pay Admin Panel Live Chat** (`/admin?tab=chat`).
+Zero-dependency Swift Package for connecting an iOS app (SwiftUI or UIKit, iOS 15+) to **Diraco Pay Live Chat**, answered by staff in the ArabicDiraco admin (Diraco Pay → Live Chat).
 
 ## Features
 
@@ -12,8 +12,8 @@ Zero-dependency Swift Package for connecting an iOS app (SwiftUI or UIKit, iOS 1
 
 ## 1. Create an SDK key in the Admin Panel
 
-1. Open your Diraco Pay Admin Panel at `/admin?tab=chat`.
-2. Click **iOS SDK & Keys** → **Create SDK key** (for example, `Diraco iOS App`).
+1. Open the ArabicDiraco admin (admin.arabicdiraco.com) → Diraco Pay → Live Chat → SDK keys.
+2. Click **Create key** (for example, `Diraco iOS App`).
 3. Copy the generated `dlive_pk_...` publishable key.
 
 ## 2. Add the package in Xcode
@@ -31,7 +31,7 @@ import DiracoLiveChat
 struct SupportChatScreen: View {
     @StateObject private var chat = DiracoLiveChatClient(
         config: DiracoLiveChatConfig(
-            baseURL: URL(string: "https://pay.diraco.com")!, // or http://localhost:3003 in Simulator
+            baseURL: URL(string: "https://diraco.com")!, // or http://localhost:3003 in Simulator
             apiKey: "dlive_pk_your_sdk_key_here"
         )
     )
@@ -57,7 +57,7 @@ import DiracoLiveChat
 
 let client = DiracoLiveChatClient(
     config: DiracoLiveChatConfig(
-        baseURL: URL(string: "https://pay.diraco.com")!,
+        baseURL: URL(string: "https://diraco.com")!,
         apiKey: "dlive_pk_your_sdk_key_here"
     )
 )

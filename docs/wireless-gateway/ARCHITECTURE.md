@@ -7,7 +7,7 @@
 2. **Diraco Pay website** (this repo): `/gateway` page, `src/lib/wave` (DWP/1 in the browser),
    `src/lib/server/gateway` (the hub that relays signalling, enforces the policy and gates the bank pages).
 3. **AUTHENTIC** (`ArabicDiraco/authenticatie`): approves the pairing with Face ID; can flag an account.
-4. **Bank backend** (`backend/`): wireless lockout, security hold, fraud case, read-only web tokens.
+4. **Bank backend** (ArabicDiraco API, repository ArabicDiraco/ArabicDiraco): wireless lockout, security hold, fraud case, read-only web tokens.
 
 ## Flow
 

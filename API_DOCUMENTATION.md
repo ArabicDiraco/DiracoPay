@@ -1,6 +1,6 @@
 # Diraco Pay: API
 
-The DIRACO API (`backend/`) serves everything under `/api/v1`. While it runs, the full contract with request and response schemas is at `/swagger` in Development. Errors always look like `{ "success": false, "error": { "code", "message", "details" } }`. Amounts are strings in major units (`"125.50"`); the API stores them as integers in minor units.
+The DIRACO API (repository ArabicDiraco/ArabicDiraco) serves everything under `/api/v1`. While it runs, the full contract with request and response schemas is at `/swagger` in Development. Errors always look like `{ "success": false, "error": { "code", "message", "details" } }`. Amounts are strings in major units (`"125.50"`); the API stores them as integers in minor units.
 
 ## Who calls what
 
@@ -78,11 +78,11 @@ Existing endpoints: summary; customers, accounts and status; KYC/KYB and monitor
 | `Banking__Formance__Token` | — | Optional bearer token for an authenticating proxy in front of Formance |
 | `Banking__Formance__IntervalSeconds`, `BatchSize` | `10`, `100` | How often and how many to copy |
 
-The banking API in more detail: [`backend/docs/banking/API.md`](backend/docs/banking/API.md).
+The banking API in more detail: [docs/banking/API.md](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/docs/banking/API.md) in the ArabicDiraco repository.
 
 ## DIRO payment platform (`/api/v1/diro`)
 
 Payments through Mollie and Stripe (iDEAL, Wero via Mollie, Bancontact, cards, Apple Pay, Google Pay) with merchant API
 keys, signed webhooks, payment links and requests, and an append-only memo ledger. Full reference, architecture,
 deployment and security notes: `DiracoDiro/docs/DIRO_*.md` (repository ArabicDiraco/DiracoDiro). Dashboard:
-`/dashboard/online`; staff operations: `/admin`.
+`/dashboard/online`; staff operations: the ArabicDiraco admin, section Diraco Pay (`/admin` here redirects there).

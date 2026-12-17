@@ -13,9 +13,23 @@ function readEnv(name: string): string {
   return (env[name] || process.env[name] || '').trim();
 }
 
-/** Public address of Diraco Pay, e.g. https://pay.diraco.com. */
+/** Public address of Diraco Pay, e.g. https://diraco.com. */
 export function siteUrl(): string {
   return (readEnv('PUBLIC_SITE_URL') || readEnv('APP_URL') || 'http://localhost:3003').replace(/\/+$/, '');
+}
+
+/** Other addresses the same website answers on (PUBLIC_SITE_ALIASES, comma-separated, e.g. https://diraco.ae). */
+export function siteAliases(): string[] {
+  return readEnv('PUBLIC_SITE_ALIASES').split(',').map((a) => a.trim().replace(/\/+$/, '')).filter((a) => /^https?:\/\/[^/]+$/.test(a));
+}
+
+/**
+ * The address a visitor is on, when it is one of ours (diraco.com or diraco.ae), so a sign-in returns to the domain it
+ * started on and its cookie. Any other Host header falls back to PUBLIC_SITE_URL: a forged Host never picks a return URL.
+ */
+export function siteUrlFor(url: URL): string {
+  const origin = url.origin;
+  return siteAliases().includes(origin) ? origin : siteUrl();
 }
 
 /** The central auth site, e.g. https://auth.diraco.com. */

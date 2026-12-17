@@ -7,7 +7,7 @@ import type { PayUser } from '$lib/server/authFlow';
 /**
  * Diraco Pay's payments and receipts.
  *
- * With DIRACO_PAY_API_KEY set, receipts are recorded by the Diraco Pay backend (`backend/` in this repository,
+ * With DIRACO_PAY_API_KEY set, receipts are recorded by the ArabicDiraco API (repository ArabicDiraco/ArabicDiraco,
  * endpoints `/api/v1/diraco-pay/receipts`) and a signed-in payer sees every receipt of their DIRACO account, on any
  * device. Without it, the site works on its own as before: receipts are kept only in a cookie on this browser.
  *

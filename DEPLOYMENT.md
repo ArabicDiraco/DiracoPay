@@ -1,13 +1,13 @@
 # Diraco Pay: deployment (self-hosted, sandbox)
 
-Everything below sets up the **sandbox**. Going live needs the approvals in [`backend/APPROVAL_REQUIRED.md`](backend/APPROVAL_REQUIRED.md) and the items in [COMPLIANCE_REQUIREMENTS.md](COMPLIANCE_REQUIREMENTS.md). Nothing here connects to a bank, card scheme, payment scheme or crypto network.
+Everything below sets up the **sandbox**. Going live needs the approvals in [`APPROVAL_REQUIRED.md`](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/APPROVAL_REQUIRED.md) in the ArabicDiraco repository and the items in [COMPLIANCE_REQUIREMENTS.md](COMPLIANCE_REQUIREMENTS.md). Nothing here connects to a bank, card scheme, payment scheme or crypto network.
 
 ## Services
 
 | Service | Needed | Image or source | Port (private network) |
 |---|---|---|---|
 | Pay site | yes | this repository, `pnpm build && node build` (adapter-node) | 3000 |
-| DIRACO API | yes | `backend/Dockerfile` (.NET 9) | 5000 |
+| DIRACO API | yes | repository ArabicDiraco/ArabicDiraco, its `Dockerfile` (.NET 9) | 5000 |
 | PostgreSQL 16 (DIRACO) | yes | `postgres:16-alpine` | 5432 |
 | Formance Ledger v2.4.19 and its PostgreSQL | optional (second ledger) | `ghcr.io/formancehq/ledger:v2.4.19`, MIT | 3068 |
 | Hyperswitch router, PostgreSQL, Redis, Superposition | optional (card payments) | Hyperswitch's own compose at tag `2026.12.11.0`, Apache-2.0 | 8080 |

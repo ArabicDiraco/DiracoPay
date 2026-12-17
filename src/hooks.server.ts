@@ -30,6 +30,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     event.locals.gateway = { pairingId: gate.pairing.id, phone: gate.gateway.deviceName, state: gate.pairing.state };
   }
 
+  await siteContent.ensureFresh();
   const queryLang = event.url.searchParams.get('lang');
   const cookieLang = event.cookies.get(LANG_COOKIE);
   const activeLang = siteContent.resolveLanguage(queryLang ?? cookieLang);

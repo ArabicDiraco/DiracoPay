@@ -29,10 +29,10 @@ Status on 12 December 2026. Each project was cloned at the version below, and it
   - The payer never types card details into DIRACO. In the sandbox the server sends Hyperswitch's documented test card to a test processor.
   - Going live needs Hyperswitch's hosted card form (its SDK), so card data never reaches DIRACO's servers (PCI DSS scope), plus a real processor contract. See [ROADMAP.md](../../ROADMAP.md).
 - **Code:**
-  - `backend/src/ArabicDiraco.Application/Banking/Hyperswitch.cs`: options, signature checks, ids.
+  - `ArabicDiraco/src/ArabicDiraco.Application/Banking/Hyperswitch.cs`: options, signature checks, ids.
   - `BankingService.Integrations.cs`: refunds and webhooks.
   - `BankingService.PaymentLinks.cs`: the payment flow.
-  - `backend/src/ArabicDiraco.Infrastructure/Banking/IntegrationClients.cs`: the HTTP client.
+  - `ArabicDiraco/src/ArabicDiraco.Infrastructure/Banking/IntegrationClients.cs`: the HTTP client.
 - **Checked against the real service:** router `2026.12.11.0` (Docker Hub image `juspaydotin/hyperswitch-router:2026.12.11.0-standalone`, run natively), PostgreSQL 16, Redis 7 and the built-in `pretendpay` test processor:
   - a 125.50 AED payment came back `succeeded`, and a retry made no second payment;
   - the full refund came back `succeeded`;
@@ -53,7 +53,7 @@ Status on 12 December 2026. Each project was cloned at the version below, and it
   - how many transactions were copied, have failed or are waiting;
   - whether every account's balance in Formance equals DIRACO's, per asset, over everything copied.
   - When Formance is down, copies wait and are retried with growing pauses (30 s up to 1 h); DIRACO keeps working.
-- **Code:** `backend/src/ArabicDiraco.Application/Banking/LedgerMirror.cs`, `backend/src/ArabicDiraco.Api/BackgroundServices/LedgerMirrorWorker.cs`, and the client in `IntegrationClients.cs`.
+- **Code:** `ArabicDiraco/src/ArabicDiraco.Application/Banking/LedgerMirror.cs`, `ArabicDiraco/src/ArabicDiraco.Api/BackgroundServices/LedgerMirrorWorker.cs`, and the client in `IntegrationClients.cs`.
 - **Checked against the real service:** Formance `v2.4.19`, built from source (Go), on PostgreSQL 16. All 33 existing transactions of the test database were copied, the 22 accounts compared equal, and the new payment and refund were copied within seconds.
 - **Why v2 and not v3:** v3 is a release candidate with a new Raft storage layer. Re-check v3 when it reaches a stable release.
 
@@ -98,7 +98,7 @@ The rule "do not blindly install unnecessary repositories" applies here: each of
   - Diraco Pay today is payments, cards, crypto wallets and merchant acceptance, not lending or interest-bearing deposits.
   - Fineract is large: a Java 25 toolchain, Spring, its own database and scheduled jobs.
   - Its general ledger would be a third ledger to reconcile.
-- **Decision:** don't install now. It is the candidate behind a core-banking adapter (`docs/banking/ROADMAP.md`, R4 in `backend/`) when DIRACO offers loans or savings and no partner bank provides the core.
+- **Decision:** don't install now. It is the candidate behind a core-banking adapter (`docs/banking/ROADMAP.md`, R4 in the ArabicDiraco API) when DIRACO offers loans or savings and no partner bank provides the core.
 
 ### Kill Bill: subscription billing (mentioned in the master prompt)
 
@@ -113,5 +113,5 @@ The rule "do not blindly install unnecessary repositories" applies here: each of
   - Running it unmodified as a self-hosted service has no further obligation.
   - No Apache-2.0 code is copied into DIRACO's source.
 - **MIT** (Formance): keep the copyright and licence notice with any copy distributed.
-- **Attribution:** in [`backend/THIRD_PARTY_LICENSES.md`](../../backend/THIRD_PARTY_LICENSES.md).
+- **Attribution:** in [THIRD_PARTY_LICENSES.md](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/THIRD_PARTY_LICENSES.md) (ArabicDiraco).
 - **Ownership:** DIRACO's own source code (site, backend, adapters) stays fully owned by DIRACO. The adapters talk to these services only over their public HTTP APIs.

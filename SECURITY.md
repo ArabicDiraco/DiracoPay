@@ -55,4 +55,4 @@ To report a vulnerability, contact the DIRACO security team privately. Don't ope
 7. **Monitoring:** alerts on failed or unmatched provider events, ledger-mirror mismatches and reconciliation issues.
 8. **An independent penetration test and a code review of the integrations.**
 
-More: [`backend/docs/banking/SECURITY.md`](backend/docs/banking/SECURITY.md), [`backend/docs/security.md`](backend/docs/security.md).
+More: [banking security](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/docs/banking/SECURITY.md), [platform security](https://github.com/ArabicDiraco/ArabicDiraco/blob/main/docs/security.md) in the ArabicDiraco repository.
