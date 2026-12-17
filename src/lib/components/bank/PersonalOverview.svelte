@@ -8,7 +8,8 @@
    * The personal overview as an account summary: this month's statement of the chosen account (balance on the 1st,
    * money in and out, reserved, available), the card and what it can spend, payments still in progress and the posted
    * activity, monthly statements to download, common actions and the list of accounts and wallets.
-   * Desktop: summary and activity on the left, actions and accounts on the right. Phone: one column, app style.
+   * Desktop: a website header (white, balance in ink, quick actions as pill links), summary and activity on the left,
+   * actions and accounts on the right. Phone: one column in the Diro app look (blue gradient header, round icons).
    */
   export let overview: BankOverview;
   export let accountId: string | null = null;
@@ -209,32 +210,35 @@
   @media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
 
   .sum { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); grid-template-areas: 'summary rail' 'tabs rail'; gap: 1.5rem; align-items: start; }
-  .summary { grid-area: summary; border-radius: 28px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 2px rgba(14, 42, 63, 0.06), 0 12px 32px rgba(14, 42, 63, 0.08); }
+  .summary { grid-area: summary; border-radius: 24px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 2px rgba(14, 42, 63, 0.06), 0 12px 32px rgba(14, 42, 63, 0.08); }
 
-  /* Diro Home: the "Diraco blue" gradient header with the person, the balance and the two pills */
-  .hero { padding: 1.75rem 1.75rem 2.75rem; color: #ffffff; background: linear-gradient(180deg, #1f4e96 0%, #2b6cb8 38%, #6295d1 78%, #b9d4ec 100%); }
-  .who { display: flex; align-items: center; gap: 0.875rem; margin-bottom: 1.75rem; }
-  .av { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 999px; background: #ffffff; color: #0e2a3f; font-family: var(--ad-heading-font); font-weight: 700; }
-  .who em { display: block; font-style: normal; font-size: 0.875rem; opacity: 0.85; }
-  .who b { display: block; font-family: var(--ad-heading-font); font-size: 1.125rem; font-weight: 700; }
-  .hero .cap { margin: 0; font-size: 0.9375rem; font-weight: 500; color: rgba(255, 255, 255, 0.9); }
-  .hero .big { margin: 0.25rem 0 0.75rem; font-family: var(--ad-heading-font); font-size: clamp(2.75rem, 5vw, 3.75rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .hero .big small { font-size: 0.5em; font-weight: 700; color: rgba(255, 255, 255, 0.85); letter-spacing: 0; }
+  /* Website: a clean white header (who and the two actions on one row, then the balance in ink) and quick actions as
+     a row of pill links. Phone keeps the Diro app look: the blue gradient header and round icons (see the 720px block). */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'who acts' 'cap cap' 'big big' 'pill pill'; align-items: center; padding: 1.75rem 1.75rem 1.5rem; color: var(--ad-ink); background: #ffffff; border-bottom: 1px solid var(--ad-line); }
+  .who { grid-area: who; display: flex; align-items: center; gap: 0.875rem; margin-bottom: 1.75rem; }
+  .av { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--ad-fill); color: var(--ad-ink); font-family: var(--ad-heading-font); font-weight: 700; }
+  .who em { display: block; font-style: normal; font-size: 0.8125rem; color: var(--ad-muted); }
+  .who b { display: block; font-family: var(--ad-heading-font); font-size: 1.0625rem; font-weight: 700; }
+  .hero .cap { grid-area: cap; margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--ad-muted); }
+  .hero .big { grid-area: big; margin: 0.25rem 0 0.75rem; font-family: var(--ad-heading-font); font-size: clamp(2.5rem, 4vw, 3.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .hero .big small { font-size: 0.45em; font-weight: 700; color: var(--ad-muted); letter-spacing: 0; }
   .hero .big .frac { font-size: 1em; }
-  .pill { display: inline-block; margin: 0; padding: 0.3rem 0.75rem; border-radius: 999px; background: rgba(255, 255, 255, 0.22); font-size: 0.8125rem; }
-  .hero-acts { display: flex; gap: 0.75rem; margin-top: 1.5rem; flex-wrap: wrap; }
-  .h-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.875rem; padding: 0 1.5rem; border: 0; border-radius: 999px; font: inherit; font-family: var(--ad-heading-font); font-size: 1rem; font-weight: 700; text-decoration: none; cursor: pointer; }
-  .h-btn.dark { background: #0e2a3f; color: #ffffff; }
-  .h-btn.light { background: #ffffff; color: #0e2a3f; }
+  .pill { grid-area: pill; justify-self: start; margin: 0; padding: 0.3rem 0.75rem; border-radius: 999px; background: var(--ad-fill); font-size: 0.8125rem; color: var(--ad-muted); }
+  .hero-acts { grid-area: acts; align-self: start; display: flex; gap: 0.625rem; flex-wrap: wrap; justify-content: flex-end; }
+  .h-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.625rem; padding: 0 1.25rem; border: 0; border-radius: 999px; font: inherit; font-size: 0.9375rem; font-weight: 600; text-decoration: none; cursor: pointer; transition: background 0.15s; }
+  .h-btn.dark { order: 2; background: var(--ad-ink); color: #ffffff; }
+  .h-btn.light { order: 1; background: var(--ad-fill); color: var(--ad-ink); }
+  .h-btn.light:hover { background: #e9eaee; }
 
-  .sheet { position: relative; margin-top: -1.25rem; padding: 1.5rem 1.75rem 1.75rem; border-radius: 28px 28px 0 0; background: #ffffff; }
+  .sheet { position: relative; padding: 1.5rem 1.75rem 1.75rem; background: #ffffff; }
   .sec { margin: 0 0 1rem; font-family: var(--ad-heading-font); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
   .sec .acc-no { display: block; margin-top: 0.25rem; font-family: var(--font-sans); font-size: 0.8125rem; font-weight: 500; color: var(--ad-muted); font-variant-numeric: tabular-nums; }
-  .quick { display: flex; gap: 1rem; list-style: none; margin: 0 0 1.75rem; padding: 0; overflow-x: auto; scrollbar-width: none; }
-  .quick::-webkit-scrollbar { display: none; }
-  .quick a { display: grid; justify-items: center; gap: 0.5rem; width: 5.5rem; font-size: 0.8125rem; text-align: center; color: var(--ad-muted); text-decoration: none; }
-  .q-ic { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 999px; background: #f4f5f7; color: #2b57a0; transition: background 0.15s; }
-  .quick a:hover .q-ic { background: #eaf0f9; }
+  .sheet > .sec:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .quick { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0 0 1.75rem; padding: 0; }
+  .quick a { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem 0.5rem 0.75rem; border-radius: 999px; background: var(--ad-fill); font-size: 0.875rem; font-weight: 600; color: var(--ad-ink); text-decoration: none; white-space: nowrap; transition: background 0.15s; }
+  .quick a:hover { background: #e9eaee; }
+  .q-ic { display: grid; place-items: center; color: #2b57a0; }
+  .q-ic svg { width: 18px; height: 18px; }
   .acc-total { display: flex; justify-content: space-between; gap: 1rem; margin: 0.75rem 0 0; padding-top: 0.75rem; border-top: 1px solid var(--ad-line); font-family: var(--ad-heading-font); }
   .acc-total dt, .acc-total dd { margin: 0; }
   .acc-total dd { display: grid; justify-items: end; gap: 0.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -312,8 +316,25 @@
     .spend :global(.bank-card) { max-width: 22rem; margin: 0 auto; width: 100%; }
     .spend-figs { grid-template-columns: 1fr 1fr; }
     .stmt { padding: 0; }
-    .hero { padding: 1.5rem 1.25rem 2.5rem; }
-    .sheet { padding: 1.25rem; }
+    /* phone: the Diro app header and round quick actions */
+    .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'who' 'cap' 'big' 'pill' 'acts'; padding: 1.5rem 1.25rem 2.5rem; color: #ffffff; border: 0; background: linear-gradient(180deg, #1f4e96 0%, #2b6cb8 38%, #6295d1 78%, #b9d4ec 100%); }
+    .av { width: 3rem; height: 3rem; background: #ffffff; color: #0e2a3f; }
+    .who em { color: rgba(255, 255, 255, 0.85); font-size: 0.875rem; }
+    .hero .cap { color: rgba(255, 255, 255, 0.9); font-weight: 500; }
+    .hero .big small { color: rgba(255, 255, 255, 0.85); }
+    .pill { background: rgba(255, 255, 255, 0.22); color: #ffffff; }
+    .hero-acts { justify-content: flex-start; margin-top: 1.5rem; gap: 0.75rem; }
+    .h-btn { min-height: 2.875rem; padding: 0 1.5rem; font-family: var(--ad-heading-font); font-size: 1rem; font-weight: 700; }
+    .h-btn.dark { order: 1; background: #0e2a3f; }
+    .h-btn.light { order: 2; background: #ffffff; color: #0e2a3f; }
+    .sheet { margin-top: -1.25rem; padding: 1.25rem; border-radius: 28px 28px 0 0; }
+    .sheet > .sec:first-child { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+    .quick { flex-wrap: nowrap; gap: 1rem; overflow-x: auto; scrollbar-width: none; margin-right: -1.25rem; padding-right: 1.25rem; }
+    .quick::-webkit-scrollbar { display: none; }
+    .quick a { display: grid; justify-items: center; gap: 0.5rem; width: 5.5rem; padding: 0; background: none; font-size: 0.8125rem; font-weight: 400; text-align: center; color: var(--ad-muted); white-space: normal; }
+    .quick a:hover { background: none; }
+    .q-ic { width: 3.5rem; height: 3.5rem; border-radius: 999px; background: #f4f5f7; }
+    .q-ic svg { width: 22px; height: 22px; }
     .sum-body { gap: 1.25rem; }
     .lines { font-size: 0.875rem; }
     .tabs { padding: 1.25rem; }
